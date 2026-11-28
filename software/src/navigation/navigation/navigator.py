@@ -8,7 +8,8 @@ in simulation is the logic that runs on the robot.
     tags, scan, depth, odometry
         -> PersonTracker (Kalman)          person distance and bearing
         -> ObstacleMap                     LiDAR + remembered depth points
-        -> CornerConfirmer x 2             far corner (phase 1), start corner (phase 2)
+        -> CornerConfirmer x 2             far corner (phase 1), start corner (phase 2), from the LiDAR
+        -> CornerTag x 2                   the same corners from their AprilTags (front camera)
         -> StateMachine                    FOLLOW / LOST / SIGNAL / TURN_AROUND / GUIDE / WAIT_PERSON / DONE
         -> FollowController or GoToGoal    desired direction and speed
         -> VFH                             direction that avoids obstacles
@@ -20,6 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from corners.corner_detector import CornerConfirmer
+from corners.corner_tag import CornerTag
 from perception.obstacle_map import ObstacleMap
 from perception.person_tracker import PersonTracker, to_robot
 
@@ -53,6 +55,10 @@ class Params:
     # Tags (tag36h11): the back tag is seen by the front camera, the chest tag by the rear camera.
     back_tag_id: int = 0
     chest_tag_id: int = 1
+    # Corner tags, seen by the front camera: start corner (phase 2) and far corner (phase 1).
+    start_corner_tag_id: int = 2
+    far_corner_tag_id: int = 3
+    corner_tag_inset: float = 0.13    # corner to the centre of its tag, along the diagonal [m]
     # Room geometry, used only as loose priors for the corner detector.
     room_size: float = 7.0
     start_to_corner: float = 0.85     # distance from the start pose back to the start corner [m]
@@ -90,6 +96,8 @@ class Navigator:
         self.far_corner = CornerConfirmer(max_distance=p.far_corner_distance, expected=(diag, 0.0))
         self.home_corner = CornerConfirmer(max_distance=p.start_to_corner + 0.6,
                                            expected=(-p.start_to_corner, 0.0), expected_radius=1.0)
+        self.far_tag = CornerTag(p.far_corner_tag_id, inset=p.corner_tag_inset)
+        self.home_tag = CornerTag(p.start_corner_tag_id, inset=p.corner_tag_inset)
         self.home = np.zeros(2)
         self.fsm = StateMachine(lost_time=p.lost_time, wait_lost_time=p.wait_lost_time, signal_time=p.signal_time,
                                 wait_distance=p.wait_distance, resume_distance=p.resume_distance)
@@ -114,6 +122,14 @@ class Navigator:
         for t in obs.tags:
             if (t.camera, t.tag_id) == want:
                 self.tracker.update(pose, t)
+            elif t.camera == "front" and state == State.FOLLOW:
+                self.far_tag.update(pose, t)
+            elif t.camera == "front" and state.phase == 2:
+                self.home_tag.update(pose, t)
+        if self.home_tag.confirmed:
+            # The start pose was ``start_to_corner`` from the start corner, along the diagonal
+            # (+x of the start frame): the tag corrects the odometry drift of the whole run.
+            self.home = self.home_tag.corner + np.array([p.start_to_corner, 0.0])
         dist, bearing = self.tracker.relative(pose)
         dist = np.inf if dist is None else dist
 
@@ -134,8 +150,10 @@ class Navigator:
         # ``start_to_corner`` from the corner, so it stops when the corner is that close.
         corner_home = (self.home_corner.confirmed and rho < 0.8 and
                        self.home_corner.last.distance < p.start_to_corner + 0.05)
+        far_corner = self.far_corner.confirmed or (self.far_tag.confirmed and
+                                                   self.far_tag.distance(pose) < p.far_corner_distance)
         inputs = Inputs(person_age=self.tracker.age, person_distance=dist,
-                        far_corner=self.far_corner.confirmed, facing_home=abs(alpha) < 0.5,
+                        far_corner=far_corner, facing_home=abs(alpha) < 0.5,
                         home_reached=rho < p.home_radius or corner_home)
         alert = self.fsm.step(dt, inputs)
         state = self.fsm.state
@@ -191,7 +209,8 @@ class Navigator:
                                   person_age=float(self.tracker.age), rho=rho, alpha=alpha,
                                   steer=steer, vfh_speed=speed,
                                   far_corner_count=self.far_corner.count,
-                                  home_corner_count=self.home_corner.count))
+                                  home_corner_count=self.home_corner.count,
+                                  far_tag_count=self.far_tag.count, home_tag_count=self.home_tag.count))
 
     def _search(self, bearing, camera_angle):
         """Turning speed that brings the person back into the view of the camera at ``camera_angle``.

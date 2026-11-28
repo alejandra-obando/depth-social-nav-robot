@@ -13,10 +13,14 @@ social_nav_node:
     camera_rate: 10.0           # images processed per second (only the camera of the current phase)
     depth_rate: 6.0             # depth images processed per second (plan: 5-8 Hz)
     use_depth: true             # false: LiDAR only, if the Pi cannot keep up
-    tag_size: 0.16              # side of the black square of the printed tags [m]
+    corner_rate: 3.0            # front images per second in phase 2 (start corner tag)
+    tag_size: 0.21              # side of the black square of the printed tags [m] (docs/tags/)
     tag_decimate: 2.0           # AprilTag quad_decimate: 2 halves the image (faster on the Pi)
     back_tag_id: 0              # tag36h11 ID on the person's back (seen by the D415)
     chest_tag_id: 1             # tag36h11 ID on the person's chest (seen by the C270)
+    start_corner_tag_id: 2      # tag36h11 ID in the start corner (seen by the D415 in phase 2)
+    far_corner_tag_id: 3        # tag36h11 ID in the far corner (seen by the D415 in phase 1)
+    corner_tag_inset: 0.13      # MEASURE: corner to the centre of its tag, along the diagonal [m]
 
     room_size: 7.0              # [m]
     start_to_corner: 0.85       # MEASURE: start pose to the start corner [m]
@@ -33,7 +37,7 @@ social_nav_node:
     resume_distance: 1.0        # ... and closer than this to continue [m]
     search_after: 5.0           # turn towards the last bearing this long, then sweep in place [s]
     search_speed: 0.35          # [rad/s]
-    far_corner_distance: 1.8    # far corner recognised when closer than this [m]
+    far_corner_distance: 1.8    # far corner recognised (LiDAR or tag) when closer than this [m]
     obstacle_speed: 0.5         # "Ten cuidado con los obstáculos" when VFH slows below this factor
 
     # Relative names, as in the second term: they work with a namespace too.

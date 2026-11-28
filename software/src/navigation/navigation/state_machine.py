@@ -41,7 +41,7 @@ TRANSITION_ALERTS = {(State.LOST, State.FOLLOW): "found", (State.TURN_AROUND, St
 class Inputs:
     person_age: float        # seconds since the person's tag was last seen (by the camera of this phase)
     person_distance: float   # estimated distance to the person [m] (inf if unknown)
-    far_corner: bool         # far corner confirmed by the LiDAR
+    far_corner: bool         # far corner recognised (LiDAR or its AprilTag)
     facing_home: bool        # heading within tolerance of the direction to the start corner
     home_reached: bool       # start corner reached
 

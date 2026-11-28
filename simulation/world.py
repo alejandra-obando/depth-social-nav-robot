@@ -10,8 +10,8 @@ Geom groups (used by the simulated sensors' rays):
     2  signs worn by the guide person     (seen only by the sign cameras)
 
 With ``build(layout, tags=True)`` the signs carry real AprilTag tag36h11 images
-(ID 0 on the back, ID 1 on the chest), so the rendered camera images can be
-given to the same detector the robot runs.
+(ID 0 on the back, ID 1 on the chest) and the start and far corners carry ID 2 and
+ID 3, so the rendered camera images can be given to the same detector the robot runs.
 """
 
 from dataclasses import dataclass, field
@@ -28,9 +28,12 @@ START = np.array([0.6, 0.6])
 START_YAW = np.pi / 4                 # facing the opposite corner
 GOAL = np.array([6.7, 6.7])           # where the guide person stops in phase 1
 PERSON_RADIUS = 0.18
-SIGN_HALF = 0.10                      # signs are 20 cm x 20 cm
-TAG_IDS = {"back": 0, "front": 1}     # tag36h11 IDs printed on the signs
-TAG_SIZE = 0.16                       # black square of the tag; the rest of the sign is white margin
+SIGN_HALF = 0.10                      # geometric signs (neural simulation): 20 cm x 20 cm
+TAG_IDS = {"back": 0, "front": 1, "start_corner": 2, "far_corner": 3}   # tag36h11 IDs (docs/tags/)
+TAG_SIZE = 0.21                       # black square of the printed tags; one cell of white margin around
+TAG_HALF = TAG_SIZE * 10 / 8 / 2      # half side of a printed tag with its margin (26.25 cm)
+CORNER_TAG_HEIGHT = 0.30              # centre of the corner tags above the floor [m]
+CORNER_TAG_INSET = TAG_HALF           # a board as wide as the tag across the corner: its centre is w/2 in front
 
 
 @dataclass
@@ -149,9 +152,10 @@ def _add_person(spec, name, rgba, with_signs=False, sign_heights=(0.4, 1.1), tag
         rgba_sign = [1, 1, 1, 1] if tags else [0.05, 0.05, 0.05, 1]
         kw_f = dict(material=_add_tag_material(spec, "front")) if tags else {}
         kw_b = dict(material=_add_tag_material(spec, "back")) if tags else {}
-        _add_box(body, f"{name}_sign_front", [off, 0, front_h], [0.005, SIGN_HALF, SIGN_HALF],
+        half = TAG_HALF if tags else SIGN_HALF
+        _add_box(body, f"{name}_sign_front", [off, 0, front_h], [0.005, half, half],
                  rgba_sign, group=2, contype=0, conaffinity=0, **kw_f)
-        _add_box(body, f"{name}_sign_back", [-off, 0, back_h], [0.005, SIGN_HALF, SIGN_HALF],
+        _add_box(body, f"{name}_sign_back", [-off, 0, back_h], [0.005, half, half],
                  rgba_sign, yaw=np.pi, group=2, contype=0, conaffinity=0, **kw_b)
     return body
 
@@ -174,6 +178,14 @@ def build(layout: Layout, tags=False):
         mb = wb.add_body(name="moving_briefcase", pos=[x0, y0, 0.175], mocap=True)
         _add_box(mb, "moving_briefcase_geom", [0, 0, 0], [0.225, 0.075, 0.175], [0.35, 0.1, 0.1, 1])
 
+    if tags:
+        # Corner tags on a board across the corner, facing the diagonal (group 2: only cameras see them).
+        for name, (cx, cy), yaw in (("start_corner", (0.0, 0.0), np.pi / 4),
+                                    ("far_corner", (ROOM, ROOM), -3 * np.pi / 4)):
+            d = CORNER_TAG_INSET - 0.005
+            _add_box(wb, f"{name}_tag", [cx + d * np.cos(yaw), cy + d * np.sin(yaw), CORNER_TAG_HEIGHT],
+                     [0.005, TAG_HALF, TAG_HALF], [1, 1, 1, 1], yaw=yaw, group=2, contype=0, conaffinity=0,
+                     material=_add_tag_material(spec, name))
     _add_person(spec, "guide", [0.2, 0.45, 0.85, 1], with_signs=True, sign_heights=layout.sign_heights,
                 tags=tags)
     for i in range(len(layout.walkers)):

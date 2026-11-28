@@ -128,7 +128,7 @@ def test_detector_measures_a_synthetic_tag_and_survives_recreation():
     img[y0:y0 + side_px, x0:x0 + side_px] = tag
     mount = Mount.from_angles(0.0, 0.0, 0.0)
     for _ in range(50):
-        a, b = TagDetector("front", k, mount), TagDetector("rear", k, mount)
+        a, b = TagDetector("front", k, mount, tag_size=0.16), TagDetector("rear", k, mount, tag_size=0.16)
         obs = a.detect(img) + b.detect(img)
         del a, b
         gc.collect()

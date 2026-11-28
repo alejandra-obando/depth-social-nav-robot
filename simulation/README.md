@@ -29,7 +29,9 @@ python -m mujoco.viewer --mjcf="simulation/xml 2 cameras set.xml"
 `run_conventional.py` runs `software/src/navigation/navigation/navigator.py`, **the same code as the ROS 2
 node**, and gives it what the real sensors would:
 
-- the person's signs carry real **tag36h11** images (ID 0 on the back, ID 1 on the chest, black square 16 cm);
+- the person's signs carry real **tag36h11** images (ID 0 on the back, ID 1 on the chest, black square 21 cm,
+  as printed from `docs/tags/`), and the start and far corners carry ID 2 and ID 3 on a board across the corner,
+  0.30 m high;
   the D415 colour and C270 images are **rendered** (640 × 360) and passed to the robot's AprilTag detector;
 - the D415 **depth image is rendered** and passed to the robot's depth-obstacle code;
 - the LD19 scan and the odometry come from `sensors.py`, as for the neural architecture.
@@ -43,8 +45,8 @@ node**, and gives it what the real sensors would:
 
 Rendering needs OpenGL; without a display the scripts use `MUJOCO_GL=egl`. A run takes about one minute.
 
-While it runs, the terminal prints what the speaker would say (with the speaker's 6 s rule) and when the LiDAR
-confirms a corner. In the viewer (`--view`) the corner detector is drawn on top of the scene: **cyan lines** are
+While it runs, the terminal prints what the speaker would say (with the speaker's 6 s rule), when a corner tag
+is recognised (`Tag: ...`) and when the LiDAR confirms a corner (`LiDAR: ...`): either one ends the phase. In the viewer (`--view`) the corner detector is drawn on top of the scene: **cyan lines** are
 the walls the LiDAR finds in the last scan (split-and-merge), a **yellow ball** is a corner candidate (two walls
 meeting at about 90°, close enough and where the odometry expects it), and it turns **green** once it has been
 seen in 5 scans in a row: that is the far corner (end of phase 1) or the start corner (end of phase 2).
@@ -59,11 +61,11 @@ sweep, spoken alerts; in `people` and `full` a person crosses between the robot 
 
 | Scenario | Both phases done | Link losses (phase 1) | Longest loss [s] | Waits (phase 2) | Serious faults | Minor faults | Max distance [m] | Time > 1.5 m [s] | Start error [m] | Mean time [s] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| empty | 6/6 | 0 | 0.0 | 6 | 0 | 0 | 1.40 | 0.0 | 0.29 | 86 |
-| static | 6/6 | 76 | 3.0 | 11 | 0 | 0 | 1.40 | 0.0 | 0.28 | 102 |
-| moving | 6/6 | 76 | 3.0 | 11 | 0 | 0 | 1.40 | 0.0 | 0.28 | 102 |
-| people | 6/6 | 100 | 3.0 | 10 | 0 | 0 | 1.40 | 0.0 | 0.25 | 107 |
-| full | 6/6 | 101 | 3.0 | 10 | 0 | 0 | 1.40 | 0.0 | 0.25 | 107 |
+| empty | 6/6 | 0 | 0.0 | 6 | 0 | 0 | 1.40 | 0.0 | 0.25 | 85 |
+| static | 6/6 | 83 | 1.5 | 13 | 0 | 0 | 1.40 | 0.0 | 0.25 | 102 |
+| moving | 6/6 | 83 | 1.5 | 13 | 0 | 0 | 1.40 | 0.0 | 0.25 | 102 |
+| people | 6/6 | 106 | 3.0 | 13 | 0 | 0 | 1.40 | 0.0 | 0.25 | 107 |
+| full | 6/6 | 105 | 2.9 | 15 | 0 | 0 | 1.40 | 0.0 | 0.25 | 107 |
 
 No collisions. Losses and waits are summed over the 6 seeds. A "link loss" is every time the back tag goes
 unseen for more than 0.3 s, however short; **"longest loss" is the longest of them**, to compare with the 5 s

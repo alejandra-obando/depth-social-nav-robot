@@ -23,8 +23,8 @@ PAGE_CM = (29.7, 42.0)                                  # A3
 TAGS = [
     (0, "Back of the person", "Espalda de la persona", "a ~0,30 m del suelo · lo ve la D415 (fase 1)"),
     (1, "Chest of the person", "Pecho de la persona", "a ~1,10 m del suelo · lo ve la C270 (fase 2)"),
-    (2, "Start corner", "Esquina de partida", "en el rincón, a ~0,30-0,40 m del suelo, mirando a la diagonal"),
-    (3, "Far corner", "Esquina de llegada", "en el rincón, a ~0,30-0,40 m del suelo, mirando a la diagonal"),
+    (2, "Start corner", "Esquina de partida", "cartón atravesado en el rincón, mirando a la diagonal, centro a ~0,30 m del suelo"),
+    (3, "Far corner", "Esquina de llegada", "cartón atravesado en el rincón, mirando a la diagonal, centro a ~0,30 m del suelo"),
 ]
 OUT = Path(__file__).resolve().parents[2] / "docs" / "tags" / "apriltags_tag36h11.pdf"
 

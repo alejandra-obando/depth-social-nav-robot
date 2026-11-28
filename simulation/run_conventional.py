@@ -180,6 +180,12 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
             corner_time = t
         if cmd.state == "DONE" and done_time is None:
             done_time = t
+        for name, ct in (("far", nav.far_tag), ("start", nav.home_tag)):
+            if ct.confirmed and f"{name} tag" not in corners_seen:
+                corners_seen.add(f"{name} tag")
+                if not quiet:
+                    print(f"  t = {t:6.2f} s  Tag: {name} corner tag (ID {ct.tag_id}) recognised, corner "
+                          f"{ct.distance(pose):.2f} m away")
         for name, conf in (("far", nav.far_corner), ("start", nav.home_corner)):
             if conf.confirmed and name not in corners_seen:
                 corners_seen.add(name)
@@ -200,6 +206,7 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
 
     summary = summarise(log, collisions, corner_time, done_time)
     summary.update(scenario=scenario, seed=seed, alerts=alerts, transitions=nav.fsm.history,
+                   corner_tag_detections=dict(far=nav.far_tag.count, start=nav.home_tag.count),
                    detector_ms_per_frame=round(float(np.mean(detect_ms)), 1) if detect_ms else None,
                    wall_time_s=round(time.time() - t0_wall, 1))
     RESULTS.mkdir(exist_ok=True)

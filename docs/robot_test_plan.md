@@ -18,8 +18,9 @@ ros2 topic pub --once --qos-durability transient_local /parada std_msgs/msg/Bool
 ros2 topic pub --once --qos-durability transient_local /parada std_msgs/msg/Bool "{data: false}"   # reanudar
 ```
 
-**Material:** cinta métrica, cinta de enmascarar para marcar el suelo, los dos tags impresos (tag36h11, ID 0 y
-ID 1, cuadrado negro de 16 cm con margen blanco), una caja de cartón, una pila de 10 cm (o algo así de bajo), el
+**Material:** cinta métrica, cinta de enmascarar para marcar el suelo, los cuatro tags impresos (`docs/tags/apriltags_tag36h11.pdf`:
+tag36h11, ID 0 espalda, ID 1 pecho, ID 2 esquina de partida, ID 3 esquina de llegada, cuadrado negro de 21 cm con
+margen blanco), una caja de cartón, una pila de 10 cm (o algo así de bajo), el
 bafle conectado a la Pi.
 
 **Dos terminales en el PC:**
@@ -117,7 +118,8 @@ Con la cinta, desde el **centro del eje de las ruedas** (x hacia adelante, y a l
 el suelo**; la inclinación con un transportador o el nivel del celular. Anotar en `social_nav.yaml`:
 `front_camera`, `depth_camera` (D415, la misma montura) y `rear_camera` (C270, `yaw: 3.14159` porque mira hacia
 atrás; `pitch` positivo = mira hacia arriba). Medir también `start_to_corner`: distancia de la posición de
-salida del robot a la esquina de partida. Desplegar (`software/scripts/deploy.sh`).
+salida del robot a la esquina de partida, y `corner_tag_inset`: de la esquina al centro de su tag (~0,13 m con
+el tag sobre un cartón atravesado en la esquina). Desplegar (`software/scripts/deploy.sh`).
 
 ## Paso 5 · D415 color sola (tag de la espalda, ID 0)
 
@@ -143,6 +145,11 @@ despacio y girando un poco (±30°) el tag.
 **Pasa si:** error ≤ 5 cm hasta 1,5 m y ≤ 10 cm a 2 m; el signo del ángulo es el correcto; el tag se sigue
 viendo caminando. Si la distancia tiene un error fijo, corregir `front_camera.x`; si la altura (`height`) sale
 muy distinta de 0,30 m, revisar `z` y `pitch`.
+
+**Tags de las esquinas (ID 2 y 3), con la misma cámara.** Pegar el tag en su esquina (cartón atravesado en el
+rincón, mirando hacia la diagonal, centro a ~0,30 m del suelo) y poner el robot de frente a él a 4, 3, 2 y 1 m.
+**Pasa si:** sale `ID 2` (o `ID 3`) con la distancia correcta (±10 cm hasta 2 m), y anotar desde qué distancia
+lo detecta. A ~0,8 m puede dejar de verlo porque se sale de la imagen: es normal, el robot ya guardó dónde está.
 
 ## Paso 6 · C270 sola (tag del pecho, ID 1)
 
@@ -249,7 +256,9 @@ de la Fase 1 del plan del parcial.
 
 ## Paso 12 · Esquina lejana y cambio de fase
 
-En un rincón con dos paredes: la persona camina hacia la esquina y se detiene cerca de ella.
+En un rincón con dos paredes y el tag ID 3: la persona camina hacia la esquina y se detiene cerca de ella,
+**a un lado del tag**, no justo delante (si lo tapa, la esquina la reconoce solo el LiDAR). Repetir sin el tag
+para probar el respaldo del LiDAR.
 
 **Pasa si:** con el robot a menos de 1,8 m de la esquina, dice "Fase uno completa. Ahora te guío de regreso",
 espera 3 s, gira hacia la salida, y **no avanza** hasta ver el tag del pecho con la C270; entonces dice
@@ -257,14 +266,15 @@ espera 3 s, gira hacia la salida, y **no avanza** hasta ver el tag del pecho con
 
 ## Paso 13 · Guiar de regreso (fase 2)
 
-Desde el paso 12, la persona camina detrás del robot hasta la salida.
+Desde el paso 12, la persona camina detrás del robot hasta la salida, con el tag ID 2 en la esquina de
+partida. El robot corrige con ese tag el error acumulado de la odometría.
 
 1. Una vez se queda quieta 3 s y se aleja a más de 1,2 m → el robot espera ("Te espero") y sigue cuando ella se
    acerca ("Te encontré").
 2. El robot llega a la zona de salida → "Llegamos. Fin del recorrido".
 
 **Pasa si:** nunca la deja a más de 1,5 m y termina en la zona de la esquina de salida (anotar la distancia a la
-marca de salida). Si termina lejos, medir mejor `start_to_corner` (paso 4).
+marca de salida). Si termina lejos, medir mejor `start_to_corner` y `corner_tag_inset` (paso 4).
 
 ## Paso 14 · Obstáculos
 
@@ -310,7 +320,7 @@ En 7×7 m o lo más parecido (pasillo largo + rincón con dos paredes), con obst
 | `sensor_check` se queda en "waiting for data" | `ros2 topic list`: el nombre del tópico de la cámara no coincide con `topics.*` del YAML. |
 | El tag no se detecta | Tag arrugado o con reflejos; margen blanco cortado; más de ~2,5 m; mucha inclinación. |
 | La distancia del tag tiene un error fijo | Posición de la cámara (`x`) mal medida. |
-| La distancia del tag tiene un error en porcentaje | Calibración: `fovy_deg` (C270) o `tag_size` (¿el cuadrado negro mide 16 cm?). |
+| La distancia del tag tiene un error en porcentaje | Calibración: `fovy_deg` (C270) o `tag_size` (¿el cuadrado negro mide 21 cm?). |
 | El robot no se mueve aunque el estado es `FOLLOW` | `/parada` activa; el freno ve algo (`/freno_obstaculo`); batería baja (`/battery_state`). |
 | No se oye nada | `speaker_node.device` vacío o mal (`aplay -L`); `journalctl -u social-nav` dice "aplay not found". |
 | El robot gira al revés | Signo del LiDAR (paso 3) o `yaw` de la cámara (paso 4). |

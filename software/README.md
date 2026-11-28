@@ -100,10 +100,15 @@ aplay -L                                                       # name of the USB
 - **Measure the camera poses** from `base_link` (middle of the wheel axle; heights in the YAML are from the
   floor) and write them in the YAML (`front_camera`, `rear_camera`, `depth_camera`).
 - **LiDAR:** keep `lidar.*` equal to the TF `base_link -> base_laser` of `robot.launch.py`.
-- **Print the tags:** tag36h11, **ID 0 on the back, ID 1 on the chest**, black square **16 cm** (`tag_size`)
-  with a white margin around it. Back tag low (~0.30 m, the D415 looks almost horizontally), chest tag at
-  ~1.10 m (the C270 looks ~47° up). See `../simulation/README.md` for why.
-- Measure `start_to_corner`: distance from the robot's start position to the start corner.
+- **Print the tags:** `docs/tags/apriltags_tag36h11.pdf` (A3, made by `scripts/make_tags.py`), tag36h11,
+  black square **21 cm** (`tag_size`) with a white margin around it:
+  - **ID 0 on the back**, low (~0.30 m, the D415 looks almost horizontally);
+  - **ID 1 on the chest**, at ~1.10 m (the C270 looks ~47° up). See `../simulation/README.md` for why;
+  - **ID 2 in the start corner, ID 3 in the far corner**: on a board across the corner, facing the diagonal,
+    centre ~0.30 m above the floor (higher leaves the D415 view when the robot is close).
+- Measure `start_to_corner`: distance from the robot's start position to the start corner, and
+  `corner_tag_inset`: from the corner to the centre of its tag (a board as wide as the tag piece across the
+  corner: ~0.13 m).
 
 ### 5. Run
 

@@ -1,7 +1,8 @@
-"""AprilTag detection of the signs worn by the person (family tag36h11).
+"""AprilTag detection (family tag36h11): the person's signs and the corner tags.
 
-The person wears one tag on the back (seen by the front D415 while following)
-and one on the chest (seen by the rear C270 while guiding).  The detector is
+The person wears one tag on the back (ID 0, seen by the front D415 while following)
+and one on the chest (ID 1, seen by the rear C270 while guiding); the start and far
+corners carry ID 2 and ID 3 (seen by the front D415).  The detector is
 AprilTag 3 through ``pupil-apriltags`` (Wang & Olson 2016; Krogius, Haggenmiller
 & Olson 2019); the pose of each tag comes from its four corners and the known
 tag size.
@@ -61,7 +62,7 @@ class TagDetector:
     min_margin : detections below this decision margin are dropped as unreliable.
     """
 
-    def __init__(self, camera, intrinsics: Intrinsics, mount: Mount, tag_size=0.16, ids=(0, 1),
+    def __init__(self, camera, intrinsics: Intrinsics, mount: Mount, tag_size=0.21, ids=(0, 1, 2, 3),
                  min_margin=20.0, family="tag36h11", decimate=1.0, threads=2):
         self.camera = camera
         self.intrinsics = intrinsics

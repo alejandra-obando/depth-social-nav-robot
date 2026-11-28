@@ -6,7 +6,8 @@
 Prints twice a second what the controller would get from that sensor, with the same
 code and the same parameters (topics, camera poses, LiDAR pose) as social_nav_node:
 
-    front / rear : every tag seen: ID, distance from the robot centre and from the robot's
+    front / rear : every tag seen (0 back, 1 chest, 2 start corner, 3 far corner): ID,
+                   distance from the robot centre and from the robot's
                    front or rear edge, bearing (+ = left), height, detector margin
     depth        : obstacle points from the D415 depth image between 3 and 45 cm high:
                    how many, the nearest one and its bearing
@@ -36,9 +37,11 @@ class SensorCheck(Node):
     def __init__(self):
         super().__init__("sensor_check")
         self.check = self.declare_parameter("check", "front").value
-        self.declare_parameter("tag_size", 0.16)
+        self.declare_parameter("tag_size", 0.21)
         self.declare_parameter("back_tag_id", 0)
         self.declare_parameter("chest_tag_id", 1)
+        self.declare_parameter("start_corner_tag_id", 2)
+        self.declare_parameter("far_corner_tag_id", 3)
         for k, v in TOPICS.items():
             self.declare_parameter(f"topics.{k}", v)
         for cam, values in CAMERAS.items():
@@ -84,8 +87,9 @@ class SensorCheck(Node):
         else:
             self.handler = TagDetector(self.check, intr, self._mount(cam),
                                        tag_size=self.get_parameter("tag_size").value,
-                                       ids=(self.get_parameter("back_tag_id").value,
-                                            self.get_parameter("chest_tag_id").value), decimate=2.0)
+                                       ids=[self.get_parameter(f"{k}_tag_id").value
+                                            for k in ("back", "chest", "start_corner", "far_corner")],
+                                       decimate=2.0)
 
     def _due(self):
         now = time.monotonic()
