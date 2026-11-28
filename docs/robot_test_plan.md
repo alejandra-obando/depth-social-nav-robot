@@ -200,8 +200,8 @@ Si no, bajar `camera_rate` o apagar la profundidad (`use_depth: false`).
 ## Paso 9 · El bafle solo
 
 ```bash
-aplay -L                                              # nombre del bafle -> speaker_node.device en el YAML
-aplay ~/.config/social_nav/voice/corner.wav
+aplay -L                                              # bafle en el jack de la Pi: plughw:CARD=Headphones,DEV=0 (speaker_node.device)
+aplay -D plughw:CARD=Headphones,DEV=0 ~/.config/social_nav/voice/corner.wav
 # o con el nodo:
 ros2 run bringup speaker_node --ros-args --params-file $P
 ros2 topic pub --once /social_nav/alert std_msgs/msg/String "{data: start}"     # y lost, found, corner, guide, wait, done, obstacle

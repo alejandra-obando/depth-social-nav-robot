@@ -90,7 +90,7 @@ ros2 launch bringup social_nav.launch.py --show-args        # arguments: cameras
 ros2 run realsense2_camera realsense2_camera_node --ros-args -r __node:=d415   # D415 alone
 ros2 run v4l2_camera v4l2_camera_node --ros-args -r __ns:=/c270 -p video_device:=/dev/cam_rear
 ros2 topic hz /d415/color/image_raw; ros2 topic hz /c270/image_raw
-aplay -L                                                       # name of the USB speaker -> speaker_node.device
+aplay -L                                                       # speaker card -> speaker_node.device (jack: plughw:CARD=Headphones,DEV=0)
 ```
 
 ### 4. Calibrate and measure (before the exam)
