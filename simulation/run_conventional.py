@@ -97,8 +97,16 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
     said = {}
     detect_ms = []
 
+    prev_xy = None
     while t < max_time:
         rx, ry, ryaw = W.robot_pose(model, data)
+        # A jump of the robot means the simulation was reset (Backspace or the Reset button in
+        # the viewer): MuJoCo puts the robot back at (0, 0), inside the corner walls, stuck.
+        if prev_xy is not None and np.hypot(rx - prev_xy[0], ry - prev_xy[1]) > 0.3:
+            print(f"\n  t = {t:.2f} s  The simulation was reset (Backspace or Reset in the viewer): the robot "
+                  "jumped to (0, 0), inside the walls. Run it again without pressing Backspace / Reset.\n")
+            break
+        prev_xy = (rx, ry)
         scan_pose = (rx, ry, ryaw)               # true pose when the scan below is taken (for drawing)
         gpos, gyaw = guide.step(CONTROL_DT, t, (rx, ry), nav.state.phase)
         set_mocap(model, data, "guide", gpos, gyaw)
