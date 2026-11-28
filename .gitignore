@@ -7,3 +7,6 @@ install/
 log/
 *.log
 .DS_Store
+
+# Exam PDFs (rules, rubric) kept only on this computer: never uploaded to GitHub
+exam_pdfs/
