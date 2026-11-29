@@ -282,8 +282,10 @@ En un rincón con dos paredes y el tag ID 3: la persona camina hacia la esquina 
 **a un lado del tag**, no justo delante (si lo tapa, la esquina la reconoce solo el LiDAR). Repetir sin el tag
 para probar el respaldo del LiDAR.
 
-**Pasa si:** con el robot a menos de 1,8 m de la esquina, dice "Fase uno completa. Ahora te guío de regreso",
-espera 3 s, gira hacia la salida, y **no avanza** hasta ver el tag del pecho con la C270; entonces dice
+**Pasa si:** con el robot a menos de 1,8 m de la esquina dice "Llegamos a la esquina. Hazte a un lado, por
+favor"; la persona se corre ~1 m a un lado, junto a una pared, y el robot avanza solo hacia el rincón. Con el
+**borde delantero a ~0,7 m del rincón** (medir con la cinta; se pide ≤ 0,8 m) dice "Fase uno completa. Ahora te
+guío de regreso", espera 3 s, gira hacia la salida (la persona se pone detrás de él), y **no avanza** hasta ver el tag del pecho con la C270; entonces dice
 "Sígueme". Que no confunda con una esquina dos cajas puestas en ángulo en medio del camino.
 
 ## Paso 13 · Guiar de regreso (fase 2)

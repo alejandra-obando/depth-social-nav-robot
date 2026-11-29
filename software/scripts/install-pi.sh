@@ -36,9 +36,7 @@ set +u; source /opt/ros/jazzy/setup.bash; set -u
 cd "$WS"
 nice -n 10 colcon build --packages-select $PACKAGES
 echo "OK: $PACKAGES built in $WS"
-# Spoken phrases (espeak-ng), only if there are none yet: recordings of your own are not overwritten.
+# Spoken phrases (espeak-ng): only the ones missing, so recordings of your own are not overwritten.
 VOICE=$HOME/.config/social_nav/voice
-if [ ! -d "$VOICE" ]; then
-  set +u; source "$WS/install/setup.bash"; set -u
-  ros2 run bringup make_voice "$VOICE"
-fi
+set +u; source "$WS/install/setup.bash"; set -u
+ros2 run bringup make_voice "$VOICE" --missing

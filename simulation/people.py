@@ -21,7 +21,8 @@ def _yaw_quat(yaw):
 
 
 class GuidePerson:
-    def __init__(self, path, speed=0.25, wait_dist=1.3, follow_dist=1.0, lag_events=()):
+    def __init__(self, path, speed=0.25, wait_dist=1.3, follow_dist=1.0, lag_events=(), aside=None):
+        self.aside = None if aside is None else np.asarray(aside, dtype=float)   # where to step aside
         self.path = [np.asarray(p, dtype=float) for p in path]
         self.speed = speed
         self.wait_dist = wait_dist
@@ -33,12 +34,24 @@ class GuidePerson:
         self.mode = "lead"
         self.t_phase2 = None
 
-    def step(self, dt, t, robot_xy, robot_phase):
+    def step(self, dt, t, robot_xy, robot_phase, robot_state=None):
         robot_xy = np.asarray(robot_xy)
         if self.mode == "lead" and robot_phase == 2:
             self.mode = "follow"
             self.t_phase2 = t
-        if self.mode == "lead":
+        if robot_state == "APPROACH" and self.aside is not None:
+            self.stepping_aside = True       # and stays aside (SIGNAL) until phase 2 starts
+        if self.mode == "lead" and getattr(self, "stepping_aside", False):
+            # "Hazte a un lado": walk out of the robot's way, then turn to face it.
+            d = self.aside - self.pos
+            n = np.linalg.norm(d)
+            if n > 0.03:
+                self.pos += d / n * min(n, self.speed * 1.5 * dt)
+                self.yaw = np.arctan2(d[1], d[0])
+            else:
+                r = robot_xy - self.pos
+                self.yaw = np.arctan2(r[1], r[0])
+        elif self.mode == "lead":
             if self.i < len(self.path) and np.linalg.norm(self.pos - robot_xy) < self.wait_dist:
                 d = self.path[self.i] - self.pos
                 n = np.linalg.norm(d)
@@ -48,6 +61,17 @@ class GuidePerson:
                     self.yaw = np.arctan2(d[1], d[0])
                 if n < 0.05:
                     self.i += 1
+        elif robot_state == "TURN_AROUND" and self.aside is not None:
+            # Phase 2 starts: get behind the robot (on the far side from the start corner),
+            # where its rear camera will see the chest sign once it faces the start.
+            home = np.asarray(self.path[0]) - robot_xy
+            target = robot_xy - home / max(np.linalg.norm(home), 1e-6) * self.follow_dist
+            d = target - self.pos
+            n = np.linalg.norm(d)
+            if n > 0.03:
+                self.pos += d / n * min(n, self.speed * 1.5 * dt)
+            r = robot_xy - self.pos
+            self.yaw = np.arctan2(r[1], r[0])
         else:
             tp = t - self.t_phase2
             stopped = any(t0 <= tp < t0 + dur for t0, dur in self.lag_events)

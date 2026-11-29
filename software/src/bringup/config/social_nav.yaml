@@ -37,7 +37,13 @@ social_nav_node:
     resume_distance: 1.0        # ... and closer than this to continue [m]
     search_after: 5.0           # turn towards the last bearing this long, then sweep in place [s]
     search_speed: 0.35          # [rad/s]
-    far_corner_distance: 1.8    # far corner recognised (LiDAR or tag) when closer than this [m]
+    far_corner_distance: 1.8    # far corner recognised (LiDAR or tag) when closer than this [m];
+                                # then "Hazte a un lado" and the robot drives to the corner alone
+    approach_distance: 0.7      # ... until its front edge is this far from the corner [m]: end-of-phase signal
+    front_edge: 0.163           # robot centre to its front edge [m]
+    approach_timeout: 25.0      # signal anyway if it cannot get that close in this time [s]
+    far_corner_radius: 3.5      # LiDAR corner accepted this close to where the odometry expects it [m]
+    home_corner_radius: 1.5     # (wide: works in a room that is not room_size; set room_size anyway)
     obstacle_speed: 0.5         # "Ten cuidado con los obstáculos" when VFH slows below this factor
 
     # Relative names, as in the second term: they work with a namespace too.

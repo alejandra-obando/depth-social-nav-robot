@@ -20,7 +20,8 @@ PHRASES = {
     "obstacle": "Ten cuidado con los obstáculos",                # VFH slows the robot down
     "lost": "No te veo, espérame",                               # LOST (repeated)
     "found": "Te encontré",                                      # LOST -> FOLLOW, WAIT_PERSON -> GUIDE
-    "corner": "Fase uno completa. Ahora te guío de regreso",     # far corner: end-of-phase signal
+    "aside": "Llegamos a la esquina. Hazte a un lado, por favor",  # far corner recognised: the robot goes to it
+    "corner": "Fase uno completa. Ahora te guío de regreso",     # 0.7 m from the far corner: end-of-phase signal
     "guide": "Sígueme",                                          # phase 2 starts (chest tag seen)
     "wait": "Te espero",                                         # WAIT_PERSON (repeated)
     "done": "Llegamos. Fin del recorrido",                       # start corner reached
@@ -32,6 +33,7 @@ SOUNDS = {
     "obstacle": [(330, 0.3)],
     "lost": [(440, 0.15), (0, 0.1), (440, 0.15)],
     "found": [(784, 0.15), (1047, 0.15)],
+    "aside": [(659, 0.15), (523, 0.15)],
     "corner": [(523, 0.25), (659, 0.25), (784, 0.5)],
     "guide": [(523, 0.15), (784, 0.15)],
     "wait": [(660, 0.2)],
@@ -71,14 +73,18 @@ def write_all(folder):
     return {name: write_wav(folder / f"{name}.wav", notes) for name, notes in SOUNDS.items()}
 
 
-def make_voice(folder, espeak="espeak-ng", voice="es-419", speed=140):
-    """Write one spoken WAV per phrase with espeak-ng; returns {name: path}."""
+def make_voice(folder, espeak="espeak-ng", voice="es-419", speed=140, only_missing=False):
+    """Write one spoken WAV per phrase with espeak-ng; returns {name: path} of the files written.
+    ``only_missing``: keep the WAVs already there (e.g. recordings of your own)."""
     import subprocess
     folder = Path(folder).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     out = {}
     for name, text in PHRASES.items():
-        out[name] = folder / f"{name}.wav"
+        path = folder / f"{name}.wav"
+        if only_missing and path.exists():
+            continue
+        out[name] = path
         subprocess.run([espeak, "-v", voice, "-s", str(speed), "-w", str(out[name]), text], check=True)
     return out
 
@@ -88,8 +94,9 @@ def main():
     ap = argparse.ArgumentParser(description="Make the spoken phrases with espeak-ng.")
     ap.add_argument("folder", nargs="?", default="~/.config/social_nav/voice")
     ap.add_argument("--voice", default="es-419", help="espeak-ng voice (es-419: Latin American Spanish)")
+    ap.add_argument("--missing", action="store_true", help="only the phrases without a WAV yet")
     a = ap.parse_args()
-    for name, path in make_voice(a.folder, voice=a.voice).items():
+    for name, path in make_voice(a.folder, voice=a.voice, only_missing=a.missing).items():
         print(f"{name:9s} {path}  \"{PHRASES[name]}\"")
 
 

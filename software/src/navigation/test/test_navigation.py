@@ -84,7 +84,9 @@ def test_state_machine_whole_exam():
     assert fsm.state == State.LOST
     assert _run(fsm, Inputs(**seen), 0.1) == ["found"]
     assert fsm.state == State.FOLLOW
-    assert _run(fsm, Inputs(**{**seen, "far_corner": True}), 0.1) == ["corner"]
+    assert _run(fsm, Inputs(**{**seen, "far_corner": True}), 0.1) == ["aside"]
+    assert fsm.state == State.APPROACH
+    assert _run(fsm, Inputs(**{**seen, "corner_reached": True}), 0.1) == ["corner"]
     _run(fsm, Inputs(**seen), 3.1)
     assert fsm.state == State.TURN_AROUND
     assert _run(fsm, Inputs(**{**seen, "facing_home": True}), 0.1) == ["guide"]

@@ -10,7 +10,7 @@ in simulation is the logic that runs on the robot.
         -> ObstacleMap                     LiDAR + remembered depth points
         -> CornerConfirmer x 2             far corner (phase 1), start corner (phase 2), from the LiDAR
         -> CornerTag x 2                   the same corners from their AprilTags (front camera)
-        -> StateMachine                    FOLLOW / LOST / SIGNAL / TURN_AROUND / GUIDE / WAIT_PERSON / DONE
+        -> StateMachine                    FOLLOW / LOST / APPROACH / SIGNAL / TURN_AROUND / GUIDE / WAIT_PERSON / DONE
         -> FollowController or GoToGoal    desired direction and speed
         -> VFH                             direction that avoids obstacles
         -> (v, omega)
@@ -81,8 +81,17 @@ class Params:
     # then sweep in place at search_speed [rad/s] until the tag is seen again.
     search_after: float = 5.0
     search_speed: float = 0.35
-    # Far corner: closer than this to the robot [m].
+    # Far corner: recognised when closer than this to the robot [m] ...
     far_corner_distance: float = 1.8
+    # ... then the person steps aside and the robot drives on until its front edge is this far
+    # from the corner [m], or for at most approach_timeout [s], and gives the end-of-phase signal.
+    approach_distance: float = 0.7
+    front_edge: float = 0.163         # robot centre to its front edge [m]
+    approach_timeout: float = 25.0
+    # LiDAR corners are only accepted this close to where the odometry expects them [m]: wide, so
+    # that it also works in a room that is not room_size x room_size (the corner tags avoid mistakes).
+    far_corner_radius: float = 3.5
+    home_corner_radius: float = 1.5
     # "Careful with the obstacles": said when VFH slows the robot below this speed factor.
     obstacle_speed: float = 0.5
 
@@ -93,14 +102,16 @@ class Navigator:
         self.tracker = PersonTracker()
         self.obstacles = ObstacleMap(person_radius=0.45)
         diag = p.room_size * np.sqrt(2) - p.start_to_corner
-        self.far_corner = CornerConfirmer(max_distance=p.far_corner_distance, expected=(diag, 0.0))
+        self.far_corner = CornerConfirmer(max_distance=p.far_corner_distance, expected=(diag, 0.0),
+                                          expected_radius=p.far_corner_radius)
         self.home_corner = CornerConfirmer(max_distance=p.start_to_corner + 0.6,
-                                           expected=(-p.start_to_corner, 0.0), expected_radius=1.0)
+                                           expected=(-p.start_to_corner, 0.0), expected_radius=p.home_corner_radius)
         self.far_tag = CornerTag(p.far_corner_tag_id, inset=p.corner_tag_inset)
         self.home_tag = CornerTag(p.start_corner_tag_id, inset=p.corner_tag_inset)
         self.home = np.zeros(2)
         self.fsm = StateMachine(lost_time=p.lost_time, wait_lost_time=p.wait_lost_time, signal_time=p.signal_time,
-                                wait_distance=p.wait_distance, resume_distance=p.resume_distance)
+                                wait_distance=p.wait_distance, resume_distance=p.resume_distance,
+                                approach_timeout=p.approach_timeout)
         self.follow = FollowController(d_ref=p.follow_distance, v_max=p.v_follow)
         self.goto = GoToGoal(v_max=p.v_guide)
         self.vfh = VFH()
@@ -122,7 +133,7 @@ class Navigator:
         for t in obs.tags:
             if (t.camera, t.tag_id) == want:
                 self.tracker.update(pose, t)
-            elif t.camera == "front" and state == State.FOLLOW:
+            elif t.camera == "front" and state in (State.FOLLOW, State.APPROACH):
                 self.far_tag.update(pose, t)
             elif t.camera == "front" and state.phase == 2:
                 self.home_tag.update(pose, t)
@@ -136,13 +147,15 @@ class Navigator:
         # Obstacles and corners.
         if obs.scan is not None:
             self.obstacles.add_scan(*obs.scan)
-            if state == State.FOLLOW:
+            if state in (State.FOLLOW, State.APPROACH):
                 self.far_corner.update(*obs.scan, pose)
             elif state in (State.GUIDE, State.WAIT_PERSON):
                 self.home_corner.update(*obs.scan, pose)
         if obs.depth is not None:
             self.obstacles.add_depth(pose, *obs.depth)
         person_xy = None if self.tracker.position() is None else to_robot(pose, self.tracker.position())
+        if state == State.APPROACH:
+            person_xy = None      # the person is stepping aside: an obstacle like any other
         points = self.obstacles.points(pose, person_xy)
 
         rho, alpha = self.goto.polar(pose, self.home)
@@ -152,9 +165,13 @@ class Navigator:
                        self.home_corner.last.distance < p.start_to_corner + 0.05)
         far_corner = self.far_corner.confirmed or (self.far_tag.confirmed and
                                                    self.far_tag.distance(pose) < p.far_corner_distance)
+        corner_xy = self._far_corner_xy()
+        corner_edge = (np.inf if corner_xy is None else
+                       float(np.hypot(corner_xy[0] - pose[0], corner_xy[1] - pose[1])) - p.front_edge)
         inputs = Inputs(person_age=self.tracker.age, person_distance=dist,
                         far_corner=far_corner, facing_home=abs(alpha) < 0.5,
-                        home_reached=rho < p.home_radius or corner_home)
+                        home_reached=rho < p.home_radius or corner_home,
+                        corner_reached=corner_edge <= p.approach_distance)
         alert = self.fsm.step(dt, inputs)
         state = self.fsm.state
         if alert == "corner":
@@ -177,6 +194,15 @@ class Navigator:
                 v, omega = 0.0, self._turn(target)
             else:
                 v, omega = v * speed * max(0.0, np.cos(steer)), self._turn(steer)
+        elif state == State.APPROACH and corner_xy is not None:
+            # Drive to the far corner (go-to-goal with VFH) and stop approach_distance before it.
+            c_rho, c_alpha = self.goto.polar(pose, corner_xy)
+            steer, speed = self.vfh(points, c_alpha)
+            if steer is None:
+                omega = self._turn(c_alpha)
+            else:
+                v, omega = self.goto(max(corner_edge - p.approach_distance, 0.0), steer)
+                v *= speed
         elif state == State.LOST:
             # Stop (the person is asked to stop) and point the front camera at them.
             omega = self._search(bearing, camera_angle=0.0)
@@ -199,7 +225,7 @@ class Navigator:
         # Spoken alerts that are not state changes (the speaker limits how often they repeat).
         if not self.started and state == State.FOLLOW and bearing is not None:
             self.started, alert = True, alert or "start"
-        near = steer is not None and speed < p.obstacle_speed and v > 0
+        near = steer is not None and speed < p.obstacle_speed and v > 0 and state != State.APPROACH
         if near and not self.near_obstacle:
             alert = alert or "obstacle"
         self.near_obstacle = near
@@ -210,7 +236,16 @@ class Navigator:
                                   steer=steer, vfh_speed=speed,
                                   far_corner_count=self.far_corner.count,
                                   home_corner_count=self.home_corner.count,
-                                  far_tag_count=self.far_tag.count, home_tag_count=self.home_tag.count))
+                                  far_tag_count=self.far_tag.count, home_tag_count=self.home_tag.count,
+                                  corner_edge=corner_edge))
+
+    def _far_corner_xy(self):
+        """Far corner in the odometry frame: from its tag if seen, else from the LiDAR (or None)."""
+        if self.far_tag.confirmed:
+            return self.far_tag.corner
+        if self.far_corner.confirmed and self.far_corner.last_odom is not None:
+            return self.far_corner.last_odom
+        return None
 
     def _search(self, bearing, camera_angle):
         """Turning speed that brings the person back into the view of the camera at ``camera_angle``.

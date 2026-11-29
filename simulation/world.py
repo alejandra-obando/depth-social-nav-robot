@@ -27,6 +27,7 @@ ROOM = 7.0
 START = np.array([0.6, 0.6])
 START_YAW = np.pi / 4                 # facing the opposite corner
 GOAL = np.array([6.7, 6.7])           # where the guide person stops in phase 1
+ASIDE = np.array([6.65, 5.75])        # where the guide steps aside to let the robot reach the corner
 PERSON_RADIUS = 0.18
 SIGN_HALF = 0.10                      # geometric signs (neural simulation): 20 cm x 20 cm
 TAG_IDS = {"back": 0, "front": 1, "start_corner": 2, "far_corner": 3}   # tag36h11 IDs (docs/tags/)

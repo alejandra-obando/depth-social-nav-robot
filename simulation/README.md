@@ -61,13 +61,14 @@ sweep, spoken alerts; in `people` and `full` a person crosses between the robot 
 
 | Scenario | Both phases done | Link losses (phase 1) | Longest loss [s] | Waits (phase 2) | Serious faults | Minor faults | Max distance [m] | Time > 1.5 m [s] | Start error [m] | Mean time [s] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| empty | 6/6 | 0 | 0.0 | 6 | 0 | 0 | 1.40 | 0.0 | 0.25 | 85 |
-| static | 6/6 | 83 | 1.5 | 13 | 0 | 0 | 1.40 | 0.0 | 0.25 | 102 |
-| moving | 6/6 | 83 | 1.5 | 13 | 0 | 0 | 1.40 | 0.0 | 0.25 | 102 |
-| people | 6/6 | 106 | 3.0 | 13 | 0 | 0 | 1.40 | 0.0 | 0.25 | 107 |
-| full | 6/6 | 105 | 2.9 | 15 | 0 | 0 | 1.40 | 0.0 | 0.25 | 107 |
+| empty | 6/6 | 0 | 0.0 | 6 | 0 | 0 | 1.40 | 0.0 | 0.25 | 101 |
+| static | 6/6 | 83 | 1.5 | 15 | 0 | 0 | 1.41 | 0.0 | 0.25 | 118 |
+| moving | 6/6 | 83 | 1.5 | 15 | 0 | 0 | 1.41 | 0.0 | 0.25 | 118 |
+| people | 6/6 | 105 | 2.1 | 16 | 0 | 0 | 1.41 | 0.0 | 0.25 | 123 |
+| full | 6/6 | 104 | 1.6 | 16 | 0 | 0 | 1.41 | 0.0 | 0.25 | 123 |
 
-No collisions. Losses and waits are summed over the 6 seeds. A "link loss" is every time the back tag goes
+No collisions. In all 30 runs the end-of-phase signal is given with the robot's front edge 0.70 m from the far
+corner (APPROACH: the guide steps aside and the robot drives to the corner alone). Losses and waits are summed over the 6 seeds; losses count only while following (not while the guide is stepping aside). A "link loss" is every time the back tag goes
 unseen for more than 0.3 s, however short; **"longest loss" is the longest of them**, to compare with the 5 s
 the rubric tolerates.
 

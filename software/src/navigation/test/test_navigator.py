@@ -7,13 +7,17 @@ from navigation.state_machine import State
 from perception.apriltag_detector import TagObservation
 
 
-def test_far_corner_tag_ends_phase_one():
+def test_far_corner_tag_then_approach_to_0_7_m_from_the_front_edge():
     nav = Navigator()
-    pose = (8.0, 0.0, 0.0)
     person = TagObservation(0, "front", 0.9, 0.0, 0.3, 80.0)
-    corner = TagObservation(3, "front", 1.5, 0.0, 0.3, 80.0)
-    states = [nav.step(Observation(dt=0.05, pose=pose, tags=[person, corner])).state for _ in range(5)]
-    assert "SIGNAL" in states
+    corner = TagObservation(3, "front", 1.5 - nav.p.corner_tag_inset, 0.0, 0.3, 80.0)   # corner 1.5 m ahead
+    cmds = [nav.step(Observation(dt=0.05, pose=(8.0, 0.0, 0.0), tags=[person, corner])) for _ in range(5)]
+    assert cmds[-1].state == "APPROACH" and cmds[-1].v > 0          # drives on towards the corner
+    assert any(c.alert == "aside" for c in cmds)
+    # Front edge 0.70 m from the corner: the end-of-phase signal.
+    x = 8.0 + 1.5 - nav.p.front_edge - 0.70
+    cmd = nav.step(Observation(dt=0.05, pose=(x, 0.0, 0.0)))
+    assert cmd.state == "SIGNAL" and cmd.alert == "corner" and cmd.v == 0.0
 
 
 def test_start_corner_tag_corrects_home():

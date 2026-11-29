@@ -46,7 +46,7 @@ from perception.depth_obstacles import DepthObstacles  # noqa: E402
 CONTROL_DT = 0.05
 CAMERA_EVERY = 2          # cameras and LiDAR at 10 Hz
 RESULTS = Path(__file__).resolve().parent / "results"
-STATES = ["FOLLOW", "LOST", "SIGNAL", "TURN_AROUND", "GUIDE", "WAIT_PERSON", "DONE"]
+STATES = ["FOLLOW", "LOST", "APPROACH", "SIGNAL", "TURN_AROUND", "GUIDE", "WAIT_PERSON", "DONE"]
 
 
 def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 5.0),), plot=True,
@@ -59,7 +59,7 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
     mujoco.mj_forward(model, data)
 
     guide = GuidePerson([W.START + np.array([0.9, 0.9]) / np.sqrt(2) * 1.0] + layout.guide_path,
-                        lag_events=lag_events)
+                        lag_events=lag_events, aside=W.ASIDE)
     walkers = [Walker(g, seed=seed + i) for i, g in enumerate(layout.walkers)]
     crossers = [Crosser(ts, side) for ts, side in layout.crossers]
     set_mocap(model, data, "guide", guide.pos, guide.yaw)
@@ -108,7 +108,7 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
             break
         prev_xy = (rx, ry)
         scan_pose = (rx, ry, ryaw)               # true pose when the scan below is taken (for drawing)
-        gpos, gyaw = guide.step(CONTROL_DT, t, (rx, ry), nav.state.phase)
+        gpos, gyaw = guide.step(CONTROL_DT, t, (rx, ry), nav.state.phase, nav.state.value)
         set_mocap(model, data, "guide", gpos, gyaw)
         # Radii the walkers keep away from: robot 0.165 m + person 0.18 m (with 0.25 they stopped
         # touching a robot that stood still).
@@ -220,6 +220,7 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
 
 
 SPEAKER_MIN_INTERVAL = 6.0      # min_interval of speaker_node
+FRONT_EDGE = 0.163              # robot centre to its front edge [m]
 
 
 def _longest_gap(flags, dt):
@@ -283,20 +284,25 @@ def summarise(log, collisions, corner_time, done_time):
     dist = np.array(log["dist"])
     phase = np.array(log["phase"])
     state = np.array(log["state"])
+    following = np.isin(state, ["FOLLOW", "LOST"])
     k_corner = None if corner_time is None else int(round(corner_time / CONTROL_DT))
     return dict(
         phase1_completed=corner_time is not None,
         phase1_time_s=None if corner_time is None else round(corner_time, 1),
         corner_robot_to_corner_m=None if k_corner is None else round(float(np.hypot(
             log["rx"][k_corner] - W.ROOM, log["ry"][k_corner] - W.ROOM)), 2),
+        # what the exam tape measures: robot front edge to the corner when the signal is given
+        corner_front_edge_to_corner_m=None if k_corner is None else round(float(np.hypot(
+            log["rx"][k_corner] - W.ROOM, log["ry"][k_corner] - W.ROOM)) - FRONT_EDGE, 2),
         phase2_completed=done_time is not None,
         total_time_s=round(float(t[-1]), 1),
         start_corner_error_m=None if done_time is None else round(float(np.hypot(
             log["rx"][-1] - W.START[0], log["ry"][-1] - W.START[1])), 2),
         max_distance_m=round(float(dist.max()), 2),
         time_over_1_5m_s=round(float((dist > 1.5).sum() * CONTROL_DT), 1),
-        link_losses_phase1=_episodes(np.array(log["seen"])[phase == 1]),
-        longest_loss_phase1_s=_longest_gap(np.array(log["seen"])[phase == 1], CONTROL_DT),
+        # Following only: during APPROACH and SIGNAL the person has stepped aside on purpose.
+        link_losses_phase1=_episodes(np.array(log["seen"])[following]),
+        longest_loss_phase1_s=_longest_gap(np.array(log["seen"])[following], CONTROL_DT),
         lost_episodes=int(np.sum((state[1:] == "LOST") & (state[:-1] != "LOST"))),
         wait_episodes=int(np.sum((state[1:] == "WAIT_PERSON") & (state[:-1] != "WAIT_PERSON"))),
         collisions=collisions,

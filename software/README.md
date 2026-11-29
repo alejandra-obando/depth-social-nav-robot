@@ -136,7 +136,8 @@ same name (e.g. `arecord -f S16_LE -r 22050 -c 1 lost.wav`). The same phrase is 
 | `obstacle.wav` | "Ten cuidado con los obstáculos" | VFH slows the robot down near an obstacle or a person |
 | `lost.wav` | "No te veo, espérame" | LOST (back tag unseen 0.5 s: the robot stops); every 6 s |
 | `found.wav` | "Te encontré" | LOST → FOLLOW, WAIT_PERSON → GUIDE |
-| `corner.wav` | "Fase uno completa. Ahora te guío de regreso" | far corner recognised: end-of-phase signal |
+| `aside.wav` | "Llegamos a la esquina. Hazte a un lado, por favor" | far corner recognised: the robot drives to it alone |
+| `corner.wav` | "Fase uno completa. Ahora te guío de regreso" | front edge 0.7 m from the far corner: end-of-phase signal |
 | `guide.wav` | "Sígueme" | phase 2 starts (chest tag seen, robot facing the start) |
 | `wait.wav` | "Te espero" | WAIT_PERSON (person > 1.2 m or unseen 2.5 s); every 6 s |
 | `done.wav` | "Llegamos. Fin del recorrido" | start corner reached |
