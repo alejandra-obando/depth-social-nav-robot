@@ -120,7 +120,7 @@ software/scripts/stop.sh       # stops it (zero cmd_vel); the base robot keeps r
 ```
 
 `WALLENS_IP=<ip>` if `wallens.local` does not resolve. The robot does not move until it sees the back tag; then
-it says "Sígueme". Nothing of the run depends on the PC or the network after that: everything runs on the Pi.
+it says "Guíame". Nothing of the run depends on the PC or the network after that: everything runs on the Pi.
 The same on the Pi itself: `sudo systemctl restart social-nav`, `journalctl -u social-nav -f`,
 `ros2 topic echo /social_nav/state`. By hand: `ros2 launch bringup social_nav.launch.py` (Ctrl+C stops the
 robot); `base:=true` also starts `robot.launch.py`, only with the `wallens` service stopped.
@@ -132,9 +132,9 @@ same name (e.g. `arecord -f S16_LE -r 22050 -c 1 lost.wav`). The same phrase is 
 
 | File | Phrase | When |
 |------|--------|------|
-| `start.wav` | "Sígueme" | the back tag is seen for the first time |
-| `obstacle.wav` | "Ten cuidado con los obstáculos" | VFH slows the robot down near an obstacle or a person |
-| `lost.wav` | "No te veo, espérame" | LOST (back tag unseen 0.5 s: the robot stops); every 6 s |
+| `start.wav` | "Guíame" | the back tag is seen for the first time |
+| `obstacle.wav` | "Cuidado. Obstáculo" | VFH slows the robot down near an obstacle or a person |
+| `lost.wav` | "Espera. No veo" | LOST (back tag unseen 0.5 s: the robot stops); every 6 s |
 | `found.wav` | "Te encontré" | LOST → FOLLOW, WAIT_PERSON → GUIDE |
 | `aside.wav` | "Llegamos a la esquina. Hazte a un lado, por favor" | far corner recognised: the robot drives to it alone |
 | `corner.wav` | "Fase uno completa. Ahora te guío de regreso" | front edge 0.7 m from the far corner: end-of-phase signal |

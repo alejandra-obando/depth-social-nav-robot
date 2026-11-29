@@ -59,8 +59,8 @@ flowchart TB
 
 | State | When it starts | What the robot does | Speaker |
 |-------|----------------|---------------------|---------|
-| FOLLOW | start; tag seen again | Waits until the back tag is seen, then drives towards the person, 0.9 m from the back tag; VFH changes the direction around obstacles | "Sígueme" (first time), "Te encontré", "Ten cuidado con los obstáculos" |
-| LOST | back tag unseen for > 0.5 s | Stops at once; for 5 s turns the front camera towards the last estimate, then sweeps slowly in place | "No te veo, espérame", every 6 s |
+| FOLLOW | start; tag seen again | Waits until the back tag is seen, then drives towards the person, 0.9 m from the back tag; VFH changes the direction around obstacles | "Guíame" (first time), "Te encontré", "Cuidado. Obstáculo" |
+| LOST | back tag unseen for > 0.5 s | Stops at once; for 5 s turns the front camera towards the last estimate, then sweeps slowly in place | "Espera. No veo", every 6 s |
 | APPROACH | far corner closer than 1.8 m, recognised by its tag (ID 3, front camera) or by the LiDAR | Asks the person to step aside and drives alone to the corner (go-to-goal + VFH) | "Llegamos a la esquina. Hazte a un lado, por favor" |
 | SIGNAL | front edge 0.7 m from the far corner (`approach_distance`), or 25 s in APPROACH | Stops for 3 s: the spoken phrase is the end-of-phase signal | "Fase uno completa. Ahora te guío de regreso" |
 | TURN_AROUND | after the signal | Turns in place towards the start; the person tracker restarts with the chest tag | – |

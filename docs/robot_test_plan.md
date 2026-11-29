@@ -248,10 +248,10 @@ Con el robot quieto y una persona con los tags:
 | Qué hace la persona | Qué debe pasar |
 |---|---|
 | Nada visible al principio | Estado `FOLLOW`, `v = 0`: espera al tag. |
-| Se pone de espaldas a 1,5 m | Dice "Sígueme"; `linear.x > 0`. |
+| Se pone de espaldas a 1,5 m | Dice "Guíame"; `linear.x > 0`. |
 | A 0,9 m del centro del robot (~0,75 m del borde) | `linear.x` ≈ 0. |
 | Se corre a la izquierda | `angular.z > 0`. |
-| Se tapa el tag 1 s | Pasa a `LOST`, `v = 0`, dice "No te veo, espérame"; al destaparlo, "Te encontré" y `FOLLOW`. |
+| Se tapa el tag 1 s | Pasa a `LOST`, `v = 0`, dice "Espera. No veo"; al destaparlo, "Te encontré" y `FOLLOW`. |
 | Mantiene tapado el tag 10 s | Gira hacia donde estaba (aquí no gira, solo se ve `angular.z`) y a los 5 s barre. |
 
 **Pasa si:** se cumple toda la tabla. La fase 2 no se puede probar en seco: la odometría no cambia si el robot

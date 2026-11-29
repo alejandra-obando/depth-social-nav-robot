@@ -16,9 +16,9 @@ RATE = 22050
 
 # alert -> phrase (Spanish, as in the exam plan).
 PHRASES = {
-    "start": "Sígueme",                                          # phase 1 starts (back tag first seen)
-    "obstacle": "Ten cuidado con los obstáculos",                # VFH slows the robot down
-    "lost": "No te veo, espérame",                               # LOST (repeated)
+    "start": "Guíame",                                            # phase 1 starts (back tag first seen)
+    "obstacle": "Cuidado. Obstáculo",                            # VFH slows the robot down
+    "lost": "Espera. No veo",                                    # LOST (repeated)
     "found": "Te encontré",                                      # LOST -> FOLLOW, WAIT_PERSON -> GUIDE
     "aside": "Llegamos a la esquina. Hazte a un lado, por favor",  # far corner recognised: the robot goes to it
     "corner": "Fase uno completa. Ahora te guío de regreso",     # 0.7 m from the far corner: end-of-phase signal
