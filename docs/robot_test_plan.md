@@ -98,6 +98,28 @@ ros2 topic pub -r 10 --times 63 /cmd_vel geometry_msgs/msg/Twist "{angular: {z: 
 **Pasa si:** en las 3 corridas, la diferencia entre la cinta y la odometría es ≤ 5 cm y ≤ 3°. Si el giro patina,
 bajar la velocidad de giro (`omega_max`) y la aceleración del driver.
 
+## Paso 2b · Calibrar la odometría (si la prueba 2 no da)
+
+```bash
+# Pi, con el servicio wallens activo; robot en el suelo mirando a una pared a 1-5 m, nadie delante
+ros2 run bringup calib_moves --ros-args --params-file $P -r __node:=social_nav_node
+```
+
+En `move>` se escribe el movimiento y el robot lo hace solo, despacio, hasta que la odometría dice que llegó:
+`50` (50 cm adelante), `-50` (atrás), `g 90` (gira 90° a la izquierda), `g -90` (derecha), `50 90` (las dos
+cosas). Luego pregunta lo que dice la **cinta**: escribir el número, **Enter** para usar lo que midió el LiDAR,
+o `-` para saltarlo. `r` muestra el resumen, `q` termina. Todo queda en `~/calib/calib_<fecha>.csv`.
+
+Una tanda útil (10 min): `20`, `50`, `100`, `150` adelante y atrás; `g 45`, `g 90`, `g 180`, `g 360` a cada
+lado. Para los giros, Enter (LiDAR) suele bastar; con cinta: una línea en el suelo pegada al costado del robot y
+medir el ángulo final con un transportador o la app de nivel del celular.
+
+El resumen dice cuánto se equivoca la odometría y propone valores nuevos para `wallens_driver.yaml` del repo
+wallens (`wheel_radius`, `k_left` para que vaya recto, `wheel_separation`). Si el ángulo de
+`odometry/filtered` está mal, el problema es el IMU, no las ruedas. Mandarle a Claude el CSV y el resumen
+antes de cambiar nada; los valores se copian a la Pi igual que la huella (scp + colcon build de
+`wallens_driver` + reiniciar wallens).
+
 ## Paso 3 · LiDAR visto por nuestro código
 
 ```bash

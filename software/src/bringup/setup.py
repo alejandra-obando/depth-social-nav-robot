@@ -23,6 +23,7 @@ setup(
             "speaker_node = bringup.speaker_node:main",
             "make_voice = bringup.sounds:main",
             "sensor_check = bringup.sensor_check:main",
+            "calib_moves = bringup.calib_moves:main",
         ],
     },
 )
