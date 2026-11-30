@@ -7,7 +7,7 @@ rev=$(git rev-parse HEAD)
 release="parcial_releases/$rev"
 if [[ ${1:-} == preparar ]]; then
   py=${PYTHON:-.venv/bin/python}
-  py=$(realpath "$py")
+  py=$(realpath -s "$py")
   (cd software/src && "$py" -m pytest -q)
   git diff --quiet HEAD -- software pruebas_robot || { echo 'Hay cambios fuera del commit'; exit 1; }
   ssh "$pi" "mkdir -p $release"
