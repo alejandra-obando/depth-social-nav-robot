@@ -1,5 +1,7 @@
 # Plan de pruebas en el robot real
 
+Para las corridas del main integrado, seguir el [protocolo A–D con captura](../pruebas_robot/README.md). Los pasos de diagnóstico de la base que publican directamente en /cmd_vel se ejecutan por separado, con el controlador detenido.
+
 Cómo comprobar, paso a paso, que el control convencional funciona en el robot: primero cada pieza sola (cada
 cámara por separado), luego juntándolas, hasta la prueba completa del examen. **No se pasa al paso siguiente
 hasta que el anterior cumple su criterio.** Al final hay una tabla para anotar los resultados.
@@ -217,7 +219,7 @@ cat /sys/class/thermal/thermal_zone0/temp            # milésimas de °C
 ```
 
 **Pasa si:** las imágenes siguen a su frecuencia (`ros2 topic hz`), la CPU total < ~80 % y la temperatura < 75 °C.
-Si no, bajar `camera_rate` o apagar la profundidad (`use_depth: false`).
+Si se pierden plazos, revisar la carga antes de autorizar movimiento. El control integrado requiere profundidad vigente.
 
 ## Paso 9 · El bafle solo
 
@@ -252,7 +254,7 @@ Con el robot quieto y una persona con los tags:
 | A 0,9 m del centro del robot (~0,75 m del borde) | `linear.x` ≈ 0. |
 | Se corre a la izquierda | `angular.z > 0`. |
 | Se tapa el tag 1 s | Pasa a `LOST`, `v = 0`, dice "Espera. No veo"; al destaparlo, "Te encontré" y `FOLLOW`. |
-| Mantiene tapado el tag 10 s | Gira hacia donde estaba (aquí no gira, solo se ve `angular.z`) y a los 5 s barre. |
+| Mantiene tapado el tag 10 s | La salida final mantiene `linear.x = angular.z = 0` mientras falta el tag. |
 
 **Pasa si:** se cumple toda la tabla. La fase 2 no se puede probar en seco: la odometría no cambia si el robot
 no se mueve.
@@ -331,7 +333,7 @@ En 7×7 m o lo más parecido (pasillo largo + rincón con dos paredes), con obst
 | 8 · CPU y temperatura | | | |
 | 9 · Bafle | | | |
 | 10 · En seco | | | |
-| 11 · Seguir | | | |
+| 11 · Seguir | 2026-11-29 | PASA (observación del operador) | Cinco recuperaciones autónomas, la más larga de 2,49 s en LOST. Antes de la salida lateral se midieron 0,81–0,82 m al borde delantero. Al salir la persona del campo de visión, el robot permaneció 11,9 s en LOST hasta detener el servicio, con avance ordenado de 0 m/s durante la pérdida. En ese intervalo la cámara no pudo medir la separación máxima. |
 | 12 · Esquina y cambio de fase | | | |
 | 13 · Guiar de regreso | | | |
 | 14 · Obstáculos | | | |

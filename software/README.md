@@ -30,13 +30,11 @@ The controller runs on the Pi of the second term, **on top of its base robot** (
 add only what that robot did not have:
 
 ```
-                       social-nav.service (this repository, started by hand for each run)
- D415 (realsense2_camera) ──┐
- C270 /dev/cam_rear (v4l2) ─┼─> social_nav_node ──> cmd_vel ──┐          speaker_node <── social_nav/alert
-                            │        ▲   ▲                    │
- ───────────────────────────│────────│───│────────────────────│───────────────────────────────────────────
-                            │  scan  │   │ odometry/filtered  ▼   wallens.service (second term, at boot)
-                 LD19 ──────┴────────┘   EKF <── /odom + /bno055/imu     freno_lidar ──> cmd_vel_safe ──> wallens_driver
+D415 colour / C270 -> tracking -> /social_nav/tracking -> social_nav_node
+D415 depth / LD19 / odometry / parada -----------------> social_nav_node
+operator (bounded trials) -> /social_nav/enable -------> social_nav_node
+social_nav_node -> cmd_vel -> freno_lidar -> cmd_vel_safe -> wallens_driver
+social_nav_node -> social_nav/alert -> speaker_node
 ```
 
 - **`cmd_vel` always goes through the LiDAR brake** (`freno_lidar` → `cmd_vel_safe` → driver). The driver also

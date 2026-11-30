@@ -10,3 +10,6 @@ log/
 
 # Exam PDFs (rules, rubric) kept only on this computer: never uploaded to GitHub
 exam_pdfs/
+
+/pruebas_robot/corridas/*
+!/pruebas_robot/corridas/.gitkeep

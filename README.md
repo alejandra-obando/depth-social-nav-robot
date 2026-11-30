@@ -58,3 +58,7 @@ Work stages and deadlines: [`docs/work_plan.md`](docs/work_plan.md).
 | `neural/` | Hand-written neural models and their experiments |
 | `simulation/` | Simulated room for testing |
 | `docs/` | Rules, work plan, diagrams and presentation |
+
+## Pruebas del robot real
+
+Despliegue por commit, captura de bags y secuencia A–D del parcial. [Primera corrida](pruebas_robot/README.md)
