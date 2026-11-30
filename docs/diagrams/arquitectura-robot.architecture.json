@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitectura actual del robot (rama main)",
+    "output": "docs/arquitectura-robot.html",
+    "quality_profile": "showcase",
+    "locale": "es",
+    "repository": {
+      "url": "https://github.com/alejandra-obando/depth-social-nav-robot.git",
+      "provider": "github",
+      "revision": "4bfcd8168cd29b68e1af8c24108f203d11b574bc"
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "d415", "type": "external", "label": "Cámara D415", "sublabel": "frontal: color + profundidad",
+      "sources": [{ "path": "software/src/bringup/launch/social_nav.launch.py", "line": 76, "end_line": 83, "label": "driver D415" }] },
+    { "id": "c270", "type": "external", "label": "Cámara C270", "sublabel": "trasera: color",
+      "sources": [{ "path": "software/src/bringup/launch/social_nav.launch.py", "line": 85, "end_line": 89, "label": "driver C270" }] },
+    { "id": "lidar", "type": "external", "label": "LiDAR LD19", "sublabel": "/scan, 360°" },
+    { "id": "tracking", "type": "backend", "label": "Nodo tracking", "sublabel": "AprilTag 3, IDs 0-3", "tag": "Pi",
+      "sources": [{ "path": "software/src/bringup/bringup/tracking.py", "line": 16, "end_line": 82, "label": "TrackingNode" }] },
+    { "id": "navigator", "type": "backend", "label": "Navigator", "sublabel": "Kalman, esquinas, FSM, VFH", "tag": "Pi",
+      "sources": [{ "path": "software/src/navigation/navigation/navigator.py", "line": 125, "end_line": 185, "label": "Navigator.step" },
+                  { "path": "software/src/navigation/navigation/state_machine.py", "line": 54, "label": "StateMachine" }] },
+    { "id": "interlock", "type": "security", "label": "Interlock", "sublabel": "decide(): velocidad final", "tag": "Pi",
+      "sources": [{ "path": "software/src/navigation/navigation/interlock.py", "line": 9, "end_line": 32, "label": "decide" },
+                  { "path": "software/src/bringup/bringup/social_nav_node.py", "line": 316, "end_line": 321, "label": "llamada en tick" }] },
+    { "id": "wallens", "type": "backend", "label": "Base wallens", "sublabel": "freno LiDAR, EKF, motores", "tag": "Pi · servicio" },
+    { "id": "speaker", "type": "frontend", "label": "speaker_node", "sublabel": "frases por aplay (jack)", "tag": "Pi",
+      "sources": [{ "path": "software/src/bringup/bringup/speaker_node.py", "line": 47, "end_line": 49, "label": "aplay" }] },
+    { "id": "corrida", "type": "database", "label": "corrida.py + rosbag2", "sublabel": "permiso de prueba y grabación", "tag": "Pi · pruebas",
+      "sources": [{ "path": "software/scripts/corrida.py", "line": 40, "end_line": 41, "label": "enable / event" },
+                  { "path": "software/scripts/corrida.py", "line": 96, "label": "ros2 bag record" }] },
+    { "id": "prueba", "type": "frontend", "label": "prueba.sh", "sublabel": "prepara, lanza y trae datos", "tag": "PC",
+      "sources": [{ "path": "pruebas_robot/prueba.sh", "line": 8, "end_line": 37, "label": "preparar / correr" }] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Raspberry Pi: todo el control", "wraps": ["tracking", "navigator", "interlock", "wallens", "speaker", "corrida"] },
+    { "kind": "security-group", "label": "social_nav_node (único que publica cmd_vel)", "wraps": ["navigator", "interlock"] },
+    { "kind": "region", "label": "PC: solo preparación y revisión", "wraps": ["prueba"] }
+  ],
+  "connections": [
+    { "id": "rgb-front", "from": "d415", "to": "tracking", "label": "color 10 Hz" },
+    { "id": "rgb-back", "from": "c270", "to": "tracking", "label": "color, fase 2" },
+    { "id": "depth", "from": "d415", "to": "navigator", "label": "profundidad 6 Hz" },
+    { "id": "scan", "from": "lidar", "to": "navigator", "label": "/scan" },
+    { "id": "scan-brake", "from": "lidar", "to": "wallens", "label": "/scan (freno)" },
+    { "id": "tracking-pkt", "from": "tracking", "to": "navigator", "label": "/social_nav/tracking", "variant": "emphasis" },
+    { "id": "phase", "from": "navigator", "to": "tracking", "label": "/social_nav/state (fase)", "variant": "dashed" },
+    { "id": "odom", "from": "wallens", "to": "navigator", "label": "/odometry/filtered" },
+    { "id": "intent", "from": "navigator", "to": "interlock", "label": "intención (v, ω)" },
+    { "id": "cmd", "from": "interlock", "to": "wallens", "label": "/cmd_vel", "variant": "emphasis" },
+    { "id": "alert", "from": "navigator", "to": "speaker", "label": "/social_nav/alert" },
+    { "id": "enable", "from": "corrida", "to": "interlock", "label": "/social_nav/enable", "variant": "dashed" },
+    { "id": "decision", "from": "interlock", "to": "corrida", "label": "/social_nav/decision", "variant": "dashed" },
+    { "id": "launch", "from": "prueba", "to": "corrida", "label": "ssh: preparar y correr" }
+  ],
+  "cards": [
+    { "dot": "violet", "title": "Máquina de estados (FSM)", "items": [
+      "Archivo: software/src/navigation/navigation/state_machine.py",
+      "Fase 1: FOLLOW, LOST, APPROACH, APPROACH_BLOCKED, SIGNAL",
+      "Fase 2: TURN_AROUND, GUIDE, WAIT_PERSON, DONE",
+      "La corre Navigator dentro de social_nav_node, 20 veces por segundo"] },
+    { "dot": "rose", "title": "Interlock: velocidad cero si…", "items": [
+      "/parada está activa",
+      "la intención, el LiDAR, la profundidad o la odometría tienen más de 0,25-0,30 s",
+      "la persona está perdida o sin datos (salvo en modo navigation)",
+      "hay algo a 0,20 m o menos del borde delantero"] },
+    { "dot": "cyan", "title": "Modos (mode:= en el launch)", "items": [
+      "exam: el recorrido completo con la FSM",
+      "navigation (prueba A): avanzar hasta un obstáculo",
+      "follow (prueba B): seguir el tag de la espalda",
+      "guide (pruebas C, D): cámara trasera; en las pruebas, máx. 0,05 m/s y con permiso de corrida.py"] },
+    { "dot": "amber", "title": "Diferencias con la propuesta PC/Pi", "items": [
+      "La detección (tracking) corre en la Pi, no en el PC",
+      "El Kalman está dentro de Navigator, en la Pi",
+      "El PC solo prepara la versión, lanza la corrida y trae el bag (revisar.py, mapa 3D en Rerun)"] }
+  ]
+}

@@ -5,6 +5,7 @@
 - [`conventional_control.md`](conventional_control.md) – the conventional controller that runs on the robot: diagram, states, each block and its paper.
 - [`robot_test_plan.md`](robot_test_plan.md) – step-by-step tests on the real robot (in Spanish): each camera alone, then everything together, up to the full rehearsal.
 - [`neural_architecture.md`](neural_architecture.md) – diagram of the neural architecture and why each block.
+- [`arquitectura-robot.html`](arquitectura-robot.html) – interactive diagram (archify) of the nodes and topics on the robot as they are in `main`: tracking, Navigator with the state machine, interlock, wallens base. Open it in a browser; source in `diagrams/arquitectura-robot.architecture.json`.
 - [`references.md`](references.md) – papers the neural architecture and the conventional control are based on, with links.
 
 Architecture diagrams and the presentation will also go here.
