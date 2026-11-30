@@ -8,6 +8,7 @@ AprilTag 3 through ``pupil-apriltags`` (Wang & Olson 2016; Krogius, Haggenmiller
 tag size.
 """
 
+import atexit
 from dataclasses import dataclass
 
 import numpy as np
@@ -25,7 +26,13 @@ def _shared_detector(family, threads, decimate):
     key = (family, threads, decimate)
     if key not in _DETECTORS:
         from pupil_apriltags import Detector     # imported here so the rest of the package works without it
-        _DETECTORS[key] = Detector(families=family, nthreads=threads, quad_decimate=decimate)
+        detector = Detector(families=family, nthreads=threads, quad_decimate=decimate)
+        # pupil-apriltags 1.0.4 destroys the family before the detector at shutdown.
+        # Detach it while both C objects are alive, so its decode table is freed once.
+        clear = detector.libc.apriltag_detector_clear_families
+        clear.restype = None
+        atexit.register(clear, detector.tag_detector_ptr)
+        _DETECTORS[key] = detector
     return _DETECTORS[key]
 
 

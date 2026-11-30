@@ -27,11 +27,12 @@ Publishes
     social_nav/alert    std_msgs/String       sound to play when a state is entered (speaker_node)
 """
 
+import json
 import time
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import Twist, TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
@@ -41,7 +42,8 @@ from sensor_msgs.msg import CameraInfo, Image, LaserScan
 from std_msgs.msg import Bool, String
 
 from navigation.navigator import Navigator, Observation, Params
-from perception.apriltag_detector import TagDetector
+from navigation.interlock import decide, fresh
+from perception.apriltag_detector import TagDetector, TagObservation
 from perception.camera import Intrinsics, Mount
 from perception.depth_obstacles import DepthObstacles
 
@@ -90,9 +92,15 @@ def yaw_of(q):
     return float(np.arctan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
 
 
-class SocialNavNode(Node):
-    def __init__(self):
-        super().__init__("social_nav_node")
+def stamp(msg):
+    t = msg.header.stamp
+    return t.sec + t.nanosec * 1e-9
+
+
+class SensorTask(Node):
+    def __init__(self, name):
+        super().__init__(name)
+        self.mode = self.declare_parameter("mode", "exam").value
         P = Params()
         # Every field of navigation.navigator.Params is a ROS parameter with the same name.
         for name, default in vars(P).items():
@@ -117,39 +125,16 @@ class SocialNavNode(Node):
                 self.declare_parameter(f"{cam}.{k}", float(v))
         T = {k: self.get_parameter(f"topics.{k}").value for k in TOPICS}
 
-        self.nav = Navigator(params)
+        self.params = params
         self.mounts = {c: Mount.from_angles(*[self.get_parameter(f"{c}.{k}").value
                                               for k in ("x", "y", "z", "yaw", "pitch")]) for c in CAMERAS}
         self.detectors = {}          # "front"/"rear" -> TagDetector, created when camera_info arrives
-        self.depth = None
-        self.tags, self.scan, self.depth_pts = [], None, None
-        self.start = StartFrame()
-        self.pose = None
-        self.parada = False
-        self.last_image = {"front": 0.0, "rear": 0.0, "depth": 0.0}
-        self.last_tick = None
+        self.topics = T
+        self.last_image = {"front": 0., "rear": 0., "depth": 0.}
 
-        q = qos_profile_sensor_data
-        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
-                             reliability=ReliabilityPolicy.RELIABLE)
-        self.create_subscription(CameraInfo, T["front_info"], lambda m: self.on_info("front", m), q)
-        self.create_subscription(CameraInfo, T["rear_info"], lambda m: self.on_info("rear", m), q)
-        self.create_subscription(CameraInfo, T["depth_info"], lambda m: self.on_info("depth", m), q)
-        self.create_subscription(Image, T["front_image"], lambda m: self.on_image("front", m), q)
-        self.create_subscription(Image, T["rear_image"], lambda m: self.on_image("rear", m), q)
-        self.create_subscription(Image, T["depth_image"], self.on_depth, q)
-        self.create_subscription(LaserScan, T["scan"], self.on_scan, q)
-        self.create_subscription(Odometry, T["odom"], self.on_odom, 10)
-        # /parada is published transient_local (kept for late subscribers) or volatile: listen to both.
-        self.create_subscription(Bool, T["parada"], self.on_parada, latched)
-        self.create_subscription(Bool, T["parada"], self.on_parada, 10)
-        self.cmd_pub = self.create_publisher(Twist, T["cmd_vel"], 10)
-        self.state_pub = self.create_publisher(String, "social_nav/state", latched)
-        self.alert_pub = self.create_publisher(String, "social_nav/alert", 10)
-        self.create_timer(1.0 / self.get_parameter("control_rate").value, self.tick)
-        self.get_logger().info("social_nav_node ready: waiting for odometry/filtered and camera_info")
+    def now(self):
+        return self.get_clock().now().nanoseconds * 1e-9
 
-    # --- inputs ------------------------------------------------------------------------
     def _intrinsics(self, msg: CameraInfo, cam):
         K = np.array(msg.k, dtype=float)
         if K[0] > 0:
@@ -167,8 +152,8 @@ class SocialNavNode(Node):
         if cam not in self.detectors:
             self.detectors[cam] = TagDetector(cam, self._intrinsics(msg, cam), self.mounts[f"{cam}_camera"],
                                               tag_size=self.get_parameter("tag_size").value,
-                                              ids=(self.nav.p.back_tag_id, self.nav.p.chest_tag_id,
-                                                   self.nav.p.start_corner_tag_id, self.nav.p.far_corner_tag_id),
+                                              ids=(self.params.back_tag_id, self.params.chest_tag_id,
+                                                   self.params.start_corner_tag_id, self.params.far_corner_tag_id),
                                               decimate=self.get_parameter("tag_decimate").value)
             self.get_logger().info(f"{cam} tag detector ready")
 
@@ -180,19 +165,73 @@ class SocialNavNode(Node):
         self.last_image[cam] = now
         return True
 
-    def on_image(self, cam, msg):
-        # CPU: phase 1 only the front camera (back tag, far corner tag).  Phase 2 the rear one
-        # (chest tag) at camera_rate and the front one (start corner tag) at corner_rate.
-        phase = self.nav.state.phase
-        if cam == "rear" and phase == 1:
-            return
-        rate_name = "corner_rate" if (cam == "front" and phase == 2) else "camera_rate"
-        if cam in self.detectors and self._due(cam, rate_name):
-            self.tags += self.detectors[cam].detect(image_to_gray(msg))
 
+class SocialNavNode(SensorTask):
+    def __init__(self):
+        super().__init__("social_nav_node")
+        T = self.topics
+        self.nav = Navigator(self.params)
+        self.data = {}
+        self.odom_stamp = self.depth_stamp = self.scan_stamp = self.intent_stamp = 0.
+        self.clear_scan = self.clear_depth = 0.
+        self.order = 0.
+        self.wait = True
+        self.depth = None
+        self.tags, self.scan, self.depth_pts = [], None, None
+        self.start = StartFrame()
+        self.pose = None
+        self.parada = False
+        self.last_tick = None
+
+        q = qos_profile_sensor_data
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                             reliability=ReliabilityPolicy.RELIABLE)
+        self.create_subscription(String, "/social_nav/tracking", self.on_tracking, 1)
+        self.create_subscription(TwistStamped, "/social_nav/enable", self.on_enable, 1)
+        self.trace = self.create_publisher(String, "/social_nav/decision", 10)
+        self.create_subscription(CameraInfo, T["depth_info"], lambda m: self.on_info("depth", m), q)
+        self.create_subscription(Image, T["depth_image"], self.on_depth, q)
+        self.create_subscription(LaserScan, T["scan"], self.on_scan, q)
+        self.create_subscription(Odometry, T["odom"], self.on_odom, 10)
+        # /parada is published transient_local (kept for late subscribers) or volatile: listen to both.
+        self.create_subscription(Bool, T["parada"], self.on_parada, latched)
+        self.create_subscription(Bool, T["parada"], self.on_parada, 10)
+        self.cmd_pub = self.create_publisher(Twist, T["cmd_vel"], 10)
+        self.state_pub = self.create_publisher(String, "social_nav/state", latched)
+        self.alert_pub = self.create_publisher(String, "social_nav/alert", 10)
+        self.create_timer(1.0 / self.get_parameter("control_rate").value, self.tick)
+        self.get_logger().info("social_nav_node ready: waiting for odometry/filtered and camera_info")
+
+    # --- inputs ------------------------------------------------------------------------
     def on_depth(self, msg):
         if self.depth is not None and self.get_parameter("use_depth").value and self._due("depth", "depth_rate"):
-            self.depth_pts = self.depth.points(depth_to_metres(msg))
+            image = depth_to_metres(msg)
+            h, w = image.shape
+            roi = image[h//2:3*h//4, w//4:3*w//4]
+            valid = np.isfinite(roi) & (roi > self.depth.min_range)
+            # Require coverage across the lower forward view, including its centre.
+            coverage = all(tile.size and tile.mean() >= 0.5 for tile in np.array_split(valid, 3, axis=1))
+            self.depth_stamp = stamp(msg) if coverage else 0.
+            self.depth_pts = self.depth.points(image)
+            self.clear_depth = self.clearance(self.depth_pts)
+
+    def clearance(self, points):
+        angle, radius = points
+        x, y = radius * np.cos(angle), radius * np.sin(angle)
+        corridor = (x >= 0) & (abs(y) <= 0.183)
+        return float(np.min(x[corridor], initial=100.0)) - self.params.front_edge
+
+    def on_enable(self, msg):
+        self.intent_stamp = stamp(msg)
+        self.order = msg.twist.linear.x
+        if not np.isfinite(self.order) or self.order <= 0:
+            self.intent_stamp = 0.
+
+    def on_tracking(self, msg):
+        packet = json.loads(msg.data)
+        self.data[packet["camera"]] = packet
+        if fresh(self.now(), packet["stamp"], 0.25):
+            self.tags.extend(TagObservation(**t) for t in packet["tags"])
 
     def on_scan(self, msg: LaserScan):
         g = self.get_parameter
@@ -200,8 +239,17 @@ class SocialNavNode(Node):
                                 g("lidar.x").value, g("lidar.y").value, g("lidar.yaw").value,
                                 g("lidar.reversed").value)
 
+        angles, ranges = self.scan
+        forward = angles[np.abs(angles) <= np.deg2rad(40)]
+        covered = len(forward) >= 10 and all(np.histogram(forward, bins=np.deg2rad([-40,-20,0,20,40]))[0])
+        self.scan_stamp = stamp(msg) if covered else 0.
+        self.clear_scan = self.clearance(self.scan)
+
     def on_odom(self, msg: Odometry):
         p = msg.pose.pose
+        self.odom_stamp = stamp(msg) if np.isfinite([p.position.x, p.position.y, yaw_of(p.orientation)]).all() else 0.
+        if not self.odom_stamp:
+            return
         first = self.start.origin is None
         resets = self.start.resets
         self.pose = self.start.update((p.position.x, p.position.y, yaw_of(p.orientation)))
@@ -220,23 +268,58 @@ class SocialNavNode(Node):
         now = time.monotonic()
         dt = 0.05 if self.last_tick is None else float(np.clip(now - self.last_tick, 0.01, 0.2))
         self.last_tick = now
-        if self.pose is None or self.parada:
-            # No odometry yet, or /parada: stand still and freeze the state machine and its timers.
-            self.tags, self.scan, self.depth_pts = [], None, None
-            self.cmd_pub.publish(Twist())
-            return
-        obs = Observation(dt=dt, pose=self.pose, tags=self.tags, scan=self.scan, depth=self.depth_pts)
+        t = self.now()
+        phase = self.nav.state.phase
+        cam = "rear" if self.mode == "guide" or (self.mode == "exam" and phase == 2) else "front"
+        packet = self.data.get(cam, {})
+        person_stamp = packet.get("stamp", 0.)
+        status = packet.get("status", "stale")
+        dist = packet.get("distance")
+        v = w = 0.
+        state = self.mode
+        intent_stamp = self.intent_stamp
+        if self.mode == "exam":
+            intent_stamp = t
+            if self.pose is not None and not self.parada:
+                cmd = self.nav.step(Observation(dt, self.pose, self.tags, self.scan, self.depth_pts))
+                v, w, state = cmd.v, cmd.omega, cmd.state
+                if self.nav.state.phase != phase:
+                    status = "stale"
+                if cmd.alert:
+                    self.alert_pub.publish(String(data=cmd.alert))
+        elif self.mode == "follow":
+            v = min(packet.get("v", 0.), self.order)
+            w = packet.get("omega", 0.) if self.order > 0 else 0.
+        elif self.mode in ("navigation", "guide"):
+            v = self.order
+        else:
+            raise ValueError(self.mode)
+        if dist is None or not np.isfinite(dist) or dist <= 0:
+            status = "lost" if status == "valid" else status
+        if self.mode == "guide" or (self.mode == "exam" and phase == 2):
+            if status != "valid" or not fresh(t, person_stamp, 0.25) or dist is None or dist >= self.params.wait_distance:
+                self.wait = True
+            elif dist <= self.params.resume_distance:
+                self.wait = False
+            if self.wait and status == "valid":
+                status = "wait"
         self.tags, self.scan, self.depth_pts = [], None, None
-        old = self.nav.state
-        cmd = self.nav.step(obs)
-        if cmd.state != old.value:
-            self.get_logger().info(f"{old.value} -> {cmd.state}: {self.nav.fsm.history[-1][3]}")
+        trial = self.mode != "exam"
+        clearance = min(self.clear_depth, self.clear_scan)
+        t = self.now()
+        speed, turn, reason = decide(t, self.mode, v, w, intent_stamp, self.scan_stamp,
+                                     self.depth_stamp, self.odom_stamp, clearance, status,
+                                     person_stamp, self.parada, 0.05 if trial else self.params.v_follow,
+                                     0.35 if trial else self.params.omega_max)
         tw = Twist()
-        tw.linear.x, tw.angular.z = cmd.v, cmd.omega
+        tw.linear.x, tw.angular.z = speed, turn
         self.cmd_pub.publish(tw)
-        self.state_pub.publish(String(data=cmd.state))
-        if cmd.alert:
-            self.alert_pub.publish(String(data=cmd.alert))
+        self.state_pub.publish(String(data=state))
+        self.trace.publish(String(data=json.dumps(dict(t=t, mode=self.mode, camera=cam, state=state,
+            person=status if fresh(t, person_stamp, .25) else "stale", person_stamp=person_stamp,
+            distance=dist, intent=[v,w], intent_stamp=intent_stamp, scan_stamp=self.scan_stamp,
+            depth_stamp=self.depth_stamp, odom_stamp=self.odom_stamp, scan_m=self.clear_scan,
+            depth_m=self.clear_depth, cmd=[speed,turn], reason=reason))))
 
 
 def main():

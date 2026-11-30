@@ -20,6 +20,7 @@ setup(
     entry_points={
         "console_scripts": [
             "social_nav_node = bringup.social_nav_node:main",
+            "tracking = bringup.tracking:main",
             "speaker_node = bringup.speaker_node:main",
             "make_voice = bringup.sounds:main",
             "sensor_check = bringup.sensor_check:main",

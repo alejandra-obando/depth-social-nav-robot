@@ -19,13 +19,25 @@ Here only what the second term did not have: the D415 (front, colour + depth), t
 
 from pathlib import Path
 
+import yaml
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
+
+
+def tracking(context):
+    mode = LaunchConfiguration("mode").perform(context)
+    if mode == "navigation":
+        return []
+    path = LaunchConfiguration("params").perform(context)
+    params = yaml.safe_load(Path(path).read_text())["social_nav_node"]["ros__parameters"]
+    return [Node(package="bringup", executable="tracking", name="tracking",
+                 parameters=[params, {"mode": mode}], output="screen")]
 
 
 def generate_launch_description():
@@ -38,6 +50,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("params", default_value=str(share / "config" / "social_nav.yaml"),
                               description="parameter file of the controller and the speaker"),
+        DeclareLaunchArgument("mode", default_value="exam", choices=["exam", "navigation", "follow", "guide"]),
         DeclareLaunchArgument("cameras", default_value="true", choices=["true", "false"],
                               description="start the D415 and C270 drivers"),
         DeclareLaunchArgument("base", default_value="false", choices=["true", "false"],
@@ -77,8 +90,9 @@ def generate_launch_description():
 
         # The controller is not respawned: if it dies the robot must stay still (the driver
         # stops 0.25 s after the last cmd_vel_safe) and the run is started again by hand.
+        OpaqueFunction(function=tracking, condition=controller),
         Node(package="bringup", executable="social_nav_node", name="social_nav_node",
-             parameters=[params, {"topics.cmd_vel": PythonExpression(
+             parameters=[params, {"mode": LaunchConfiguration("mode"), "topics.cmd_vel": PythonExpression(
                  ["'cmd_vel_dry' if '", LaunchConfiguration("dry_run"), "' == 'true' else 'cmd_vel'"])}],
              output="screen", condition=controller),
         Node(package="bringup", executable="speaker_node", name="speaker_node", parameters=[params],

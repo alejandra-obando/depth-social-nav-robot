@@ -46,7 +46,7 @@ from perception.depth_obstacles import DepthObstacles  # noqa: E402
 CONTROL_DT = 0.05
 CAMERA_EVERY = 2          # cameras and LiDAR at 10 Hz
 RESULTS = Path(__file__).resolve().parent / "results"
-STATES = ["FOLLOW", "LOST", "APPROACH", "SIGNAL", "TURN_AROUND", "GUIDE", "WAIT_PERSON", "DONE"]
+STATES = ["FOLLOW", "LOST", "APPROACH", "APPROACH_BLOCKED", "SIGNAL", "TURN_AROUND", "GUIDE", "WAIT_PERSON", "DONE"]
 
 
 def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 5.0),), plot=True,
