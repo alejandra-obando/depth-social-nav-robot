@@ -24,6 +24,7 @@ setup(
             "make_voice = bringup.sounds:main",
             "sensor_check = bringup.sensor_check:main",
             "calib_moves = bringup.calib_moves:main",
+            "compare_detectors = bringup.compare_detectors:main",
         ],
     },
 )
