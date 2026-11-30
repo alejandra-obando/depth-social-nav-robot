@@ -1,0 +1,5 @@
+# Laptop only (never installed on the Pi).  On top of simulation/requirements.txt:
+#   .venv/bin/pip install -r simulation/requirements.txt -r visualization/requirements.txt
+rerun-sdk>=0.44
+pyyaml>=6
+rosbags>=0.11          # reads ROS 2 recordings without ROS
