@@ -1,9 +1,8 @@
 """ROS 2 node that runs the conventional controller on the robot.
 
-It only converts ROS messages to the plain inputs of ``navigation.navigator.Navigator``
-and its output back to ``cmd_vel``; all the logic is in the ROS-free packages, the
-same code that the MuJoCo simulation tests.  This is the pattern of the second-term
-mission (``wallens_mision``: ROS-free state machine + a node that only translates topics).
+Navigation consumes tracking packets and owns the only velocity publisher in the launch.
+The exam uses Navigator's state machine and VFH. Short trials use bounded operator
+leases. Source freshness and corridor clearance gate both paths at every tick.
 
 It runs on top of the base robot of the second term (systemd service ``wallens``,
 ``launch/robot.launch.py`` of the wallens repository), which already provides:
@@ -14,8 +13,8 @@ It runs on top of the base robot of the second term (systemd service ``wallens``
     parada (std_msgs/Bool, transient_local): the driver stops while it is true
 
 Subscribes (names are parameters, see config/social_nav.yaml)
-    front image + camera_info   D415 colour  -> back tag (ID 0)
-    rear image + camera_info    C270         -> chest tag (ID 1)
+    /social_nav/tracking  stamped detections and a follow intent from the tracking task
+    /social_nav/enable    stamped speed lease for bounded trials
     depth image + camera_info   D415 depth   -> low obstacles
     scan                 sensor_msgs/LaserScan
     odometry/filtered    nav_msgs/Odometry    EKF of wheels + IMU
@@ -135,6 +134,10 @@ class SensorTask(Node):
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
 
+    def source_stamp(self, msg, limit):
+        ts = stamp(msg)
+        return ts if fresh(self.now(), ts, limit) else 0.
+
     def _intrinsics(self, msg: CameraInfo, cam):
         K = np.array(msg.k, dtype=float)
         if K[0] > 0:
@@ -160,7 +163,8 @@ class SensorTask(Node):
     def _due(self, cam, rate_name):
         now = time.monotonic()
         rate = self.get_parameter(rate_name).value
-        if now - self.last_image[cam] < 1.0 / rate:
+        # The camera driver may deliver the next nominal frame a few ms early.
+        if now - self.last_image[cam] < 0.95 / rate:
             return False
         self.last_image[cam] = now
         return True
@@ -211,7 +215,7 @@ class SocialNavNode(SensorTask):
             valid = np.isfinite(roi) & (roi > self.depth.min_range)
             # Require coverage across the lower forward view, including its centre.
             coverage = all(tile.size and tile.mean() >= 0.5 for tile in np.array_split(valid, 3, axis=1))
-            self.depth_stamp = stamp(msg) if coverage else 0.
+            self.depth_stamp = self.source_stamp(msg, .30) if coverage else 0.
             self.depth_pts = self.depth.points(image)
             self.clear_depth = self.clearance(self.depth_pts)
 
@@ -222,16 +226,18 @@ class SocialNavNode(SensorTask):
         return float(np.min(x[corridor], initial=100.0)) - self.params.front_edge
 
     def on_enable(self, msg):
-        self.intent_stamp = stamp(msg)
+        self.intent_stamp = self.source_stamp(msg, .25)
         self.order = msg.twist.linear.x
         if not np.isfinite(self.order) or self.order <= 0:
             self.intent_stamp = 0.
 
     def on_tracking(self, msg):
         packet = json.loads(msg.data)
-        self.data[packet["camera"]] = packet
         if fresh(self.now(), packet["stamp"], 0.25):
             self.tags.extend(TagObservation(**t) for t in packet["tags"])
+        else:
+            packet["status"] = "stale"
+        self.data[packet["camera"]] = packet
 
     def on_scan(self, msg: LaserScan):
         g = self.get_parameter
@@ -242,12 +248,12 @@ class SocialNavNode(SensorTask):
         angles, ranges = self.scan
         forward = angles[np.abs(angles) <= np.deg2rad(40)]
         covered = len(forward) >= 10 and all(np.histogram(forward, bins=np.deg2rad([-40,-20,0,20,40]))[0])
-        self.scan_stamp = stamp(msg) if covered else 0.
+        self.scan_stamp = self.source_stamp(msg, .30) if covered else 0.
         self.clear_scan = self.clearance(self.scan)
 
     def on_odom(self, msg: Odometry):
         p = msg.pose.pose
-        self.odom_stamp = stamp(msg) if np.isfinite([p.position.x, p.position.y, yaw_of(p.orientation)]).all() else 0.
+        self.odom_stamp = self.source_stamp(msg, .25) if np.isfinite([p.position.x, p.position.y, yaw_of(p.orientation)]).all() else 0.
         if not self.odom_stamp:
             return
         first = self.start.origin is None

@@ -9,6 +9,7 @@ from std_msgs.msg import String
 
 from navigation.controllers import FollowController
 from navigation.interlock import fresh
+from navigation.state_machine import State
 from .social_nav_node import SensorTask, stamp, image_to_gray
 
 
@@ -18,6 +19,9 @@ class TrackingNode(SensorTask):
         self.follow = FollowController(self.params.follow_distance, v_max=self.params.v_follow)
         self.pub = self.create_publisher(String, "/social_nav/tracking", 1)
         self.latest = {}
+        self.phase = 1
+        if self.mode == "exam":
+            self.create_subscription(String, "/social_nav/state", self.on_state, 1)
         for cam in ("front", "rear"):
             if self.mode in ("navigation", "follow") and cam == "rear":
                 continue
@@ -30,8 +34,13 @@ class TrackingNode(SensorTask):
             self.latest[cam] = 0.
         self.create_timer(0.1, self.heartbeat)
 
+    def on_state(self, msg):
+        self.phase = State(msg.data).phase
+
     def heartbeat(self):
         for camera, timestamp in self.latest.items():
+            if camera == "rear" and self.mode == "exam" and self.phase == 1:
+                continue
             if not fresh(self.now(), timestamp, .25):
                 self.publish(camera, timestamp, "stale", [], None, 0., 0.)
 
@@ -40,7 +49,13 @@ class TrackingNode(SensorTask):
             tags=[asdict(t) for t in tags], distance=distance, v=v, omega=omega))))
 
     def image(self, cam, msg):
-        if cam not in self.detectors or not self._due(cam, "camera_rate"):
+        rate = "camera_rate"
+        if self.mode == "exam":
+            if cam == "rear" and self.phase == 1:
+                return
+            if cam == "front" and self.phase == 2:
+                rate = "corner_rate"
+        if cam not in self.detectors or not self._due(cam, rate):
             return
         ts = stamp(msg)
         if not fresh(self.now(), ts, .25):
