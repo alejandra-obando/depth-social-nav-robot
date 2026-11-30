@@ -99,6 +99,20 @@ def test_state_machine_whole_exam():
     assert fsm.state == State.DONE
 
 
+def test_approach_timeout_keeps_phase_one_until_corner_is_reached():
+    fsm = StateMachine(approach_timeout=0.1)
+    far = Inputs(person_age=0.0, person_distance=0.9, far_corner=True, facing_home=False,
+                 home_reached=False)
+    assert fsm.step(0.05, far) == "aside"
+    assert fsm.step(0.15, far) is None
+    assert fsm.state == State.APPROACH_BLOCKED
+    assert fsm.state.phase == 1
+    assert fsm.step(5.0, far) is None
+    far.corner_reached = True
+    assert fsm.step(0.05, far) == "corner"
+    assert fsm.state == State.SIGNAL
+
+
 def test_no_lost_alert_at_start_up():
     fsm = StateMachine(lost_time=0.5)
     unseen = Inputs(person_age=np.inf, person_distance=np.inf, far_corner=False, facing_home=False,

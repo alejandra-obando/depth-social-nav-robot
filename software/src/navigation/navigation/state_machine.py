@@ -1,7 +1,8 @@
 """Behaviour of the robot during the two exam phases, as a finite-state machine.
 
     FOLLOW ──person unseen > lost_time──> LOST ──seen again──> FOLLOW
-    FOLLOW ──far corner recognised──> APPROACH ──0.7 m from it (or approach_timeout)──> SIGNAL
+    FOLLOW ──far corner recognised──> APPROACH ──corner reached──> SIGNAL
+    APPROACH ──approach_timeout──> APPROACH_BLOCKED ──corner reached──> SIGNAL
     SIGNAL ──signal_time──> TURN_AROUND
     TURN_AROUND ──rear tag seen and facing home──> GUIDE
     GUIDE ──person too far or unseen──> WAIT_PERSON ──person close again──> GUIDE
@@ -21,6 +22,7 @@ class State(str, Enum):
     FOLLOW = "FOLLOW"
     LOST = "LOST"
     APPROACH = "APPROACH"
+    APPROACH_BLOCKED = "APPROACH_BLOCKED"
     SIGNAL = "SIGNAL"
     TURN_AROUND = "TURN_AROUND"
     GUIDE = "GUIDE"
@@ -29,7 +31,7 @@ class State(str, Enum):
 
     @property
     def phase(self):
-        return 1 if self in (State.FOLLOW, State.LOST, State.APPROACH, State.SIGNAL) else 2
+        return 1 if self in (State.FOLLOW, State.LOST, State.APPROACH, State.APPROACH_BLOCKED, State.SIGNAL) else 2
 
 
 # Sound the speaker plays when a state is entered (None: silent).
@@ -85,12 +87,12 @@ class StateMachine:
         elif s == State.LOST:
             if i.person_age < self.found_time:
                 return self._go(State.FOLLOW, "tag seen again")
-        elif s == State.APPROACH:
+        elif s in (State.APPROACH, State.APPROACH_BLOCKED):
             # The person steps aside and the robot drives to the corner on its own.
             if i.corner_reached:
                 return self._go(State.SIGNAL, "close to the far corner")
-            if self.time_in_state > self.approach_timeout:
-                return self._go(State.SIGNAL, f"could not get closer in {self.approach_timeout:.0f} s")
+            if s == State.APPROACH and self.time_in_state > self.approach_timeout:
+                return self._go(State.APPROACH_BLOCKED, f"could not reach corner in {self.approach_timeout:.0f} s")
         elif s == State.SIGNAL:
             if self.time_in_state >= self.signal_time:
                 return self._go(State.TURN_AROUND, "signal given")

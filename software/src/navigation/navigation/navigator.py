@@ -84,7 +84,7 @@ class Params:
     # Far corner: recognised when closer than this to the robot [m] ...
     far_corner_distance: float = 1.8
     # ... then the person steps aside and the robot drives on until its front edge is this far
-    # from the corner [m], or for at most approach_timeout [s], and gives the end-of-phase signal.
+    # from the corner [m], then gives the end-of-phase signal. A timeout stops the approach.
     approach_distance: float = 0.7
     front_edge: float = 0.163         # robot centre to its front edge [m]
     approach_timeout: float = 25.0
@@ -133,7 +133,7 @@ class Navigator:
         for t in obs.tags:
             if (t.camera, t.tag_id) == want:
                 self.tracker.update(pose, t)
-            elif t.camera == "front" and state in (State.FOLLOW, State.APPROACH):
+            elif t.camera == "front" and state in (State.FOLLOW, State.APPROACH, State.APPROACH_BLOCKED):
                 self.far_tag.update(pose, t)
             elif t.camera == "front" and state.phase == 2:
                 self.home_tag.update(pose, t)
@@ -147,7 +147,7 @@ class Navigator:
         # Obstacles and corners.
         if obs.scan is not None:
             self.obstacles.add_scan(*obs.scan)
-            if state in (State.FOLLOW, State.APPROACH):
+            if state in (State.FOLLOW, State.APPROACH, State.APPROACH_BLOCKED):
                 self.far_corner.update(*obs.scan, pose)
             elif state in (State.GUIDE, State.WAIT_PERSON):
                 self.home_corner.update(*obs.scan, pose)
