@@ -73,9 +73,9 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
     rear = RenderedCamera(model, "c270")
     depth_cam = RenderedDepth(model, seed=seed)
     detectors = [(front, TagDetector("front", front.intrinsics, mount_from_model(model, data, "d415_color"),
-                                     tag_size=W.TAG_SIZE)),
+                                     tag_size=W.TAG_SIZES)),
                  (rear, TagDetector("rear", rear.intrinsics, mount_from_model(model, data, "c270"),
-                                    tag_size=W.TAG_SIZE))]
+                                    tag_size=W.TAG_SIZES))]
     depth = DepthObstacles(depth_cam.intrinsics, mount_from_model(model, data, "d415_prof"), stride=2)
 
     nav = Navigator(params or Params())
@@ -184,7 +184,7 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
             if ct.confirmed and f"{name} tag" not in corners_seen:
                 corners_seen.add(f"{name} tag")
                 if not quiet:
-                    print(f"  t = {t:6.2f} s  Tag: {name} corner tag (ID {ct.tag_id}) recognised, corner "
+                    print(f"  t = {t:6.2f} s  Tag: {name} corner tags (IDs {sorted(ct.offsets)}) recognised, corner "
                           f"{ct.distance(pose):.2f} m away")
         for name, conf in (("far", nav.far_corner), ("start", nav.home_corner)):
             if conf.confirmed and name not in corners_seen:

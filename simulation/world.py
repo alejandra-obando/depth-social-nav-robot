@@ -30,11 +30,22 @@ GOAL = np.array([6.7, 6.7])           # where the guide person stops in phase 1
 ASIDE = np.array([6.65, 5.75])        # where the guide steps aside to let the robot reach the corner
 PERSON_RADIUS = 0.18
 SIGN_HALF = 0.10                      # geometric signs (neural simulation): 20 cm x 20 cm
-TAG_IDS = {"back": 0, "front": 1, "start_corner": 2, "far_corner": 3}   # tag36h11 IDs (docs/tags/)
-TAG_SIZE = 0.21                       # black square of the printed tags; one cell of white margin around
-TAG_HALF = TAG_SIZE * 10 / 8 / 2      # half side of a printed tag with its margin (26.25 cm)
-CORNER_TAG_HEIGHT = 0.30              # centre of the corner tags above the floor [m]
-CORNER_TAG_INSET = TAG_HALF           # a board as wide as the tag across the corner: its centre is w/2 in front
+# Printed tags (docs/tags/apriltags_todos_A4.pdf), tag36h11; each has one cell of white margin around.
+BACK_TAG_IDS = (0, 4)                 # back of the left and right calf
+CHEST_TAG_IDS = (1, 5)                # left and right of the chest
+START_CORNER_TAG_IDS = (2, 6)         # (left wall, right wall) looking into the corner from the room
+FAR_CORNER_TAG_IDS = (3, 7)
+BACK_TAG_SIZE, CHEST_TAG_SIZE, CORNER_TAG_SIZE = 0.08, 0.12, 0.15     # black squares [m]
+TAG_SIZES = {**{i: BACK_TAG_SIZE for i in BACK_TAG_IDS}, **{i: CHEST_TAG_SIZE for i in CHEST_TAG_IDS},
+             **{i: CORNER_TAG_SIZE for i in START_CORNER_TAG_IDS + FAR_CORNER_TAG_IDS}}
+CORNER_TAG_HEIGHT = 0.40              # centre of the corner tags above the floor [m]
+CORNER_TAG_OFFSET = 0.30              # corner to the centre of each corner tag, along its wall [m]
+PERSON_TAG_SPREAD = {"back": 0.07, "front": 0.085}   # the two tags of a side are this far left/right of centre
+
+
+def tag_half(tag_id):
+    """Half side of a printed tag with its white margin [m]."""
+    return TAG_SIZES[tag_id] * 10 / 8 / 2
 
 
 @dataclass
@@ -128,13 +139,16 @@ def tag_image(tag_id, cell_px=20):
     return np.repeat(img[:, :, None], 3, axis=2)
 
 
-def _add_tag_material(spec, side):
-    img = tag_image(TAG_IDS[side])
-    tex = spec.add_texture(name=f"tag_{side}", type=mujoco.mjtTexture.mjTEXTURE_2D,
+def _add_tag_material(spec, tag_id):
+    name = f"tag_{tag_id}"
+    if spec.material(name) is not None:
+        return name
+    img = tag_image(tag_id)
+    tex = spec.add_texture(name=name, type=mujoco.mjtTexture.mjTEXTURE_2D,
                            width=img.shape[1], height=img.shape[0], nchannel=3)
     tex.data = img.tobytes()
-    spec.add_material(name=f"tag_{side}", textures=["", f"tag_{side}"])
-    return f"tag_{side}"
+    spec.add_material(name=name, textures=["", name])
+    return name
 
 
 def _add_person(spec, name, rgba, with_signs=False, sign_heights=(0.4, 1.1), tags=False):
@@ -150,14 +164,23 @@ def _add_person(spec, name, rgba, with_signs=False, sign_heights=(0.4, 1.1), tag
         # Person faces local +x: the front sign is at +x, the back sign at -x.
         # A 2-D texture reads correctly on the box's +x face and mirrored on its -x face,
         # so the back sign is turned by 180 degrees to show its +x face outwards.
-        rgba_sign = [1, 1, 1, 1] if tags else [0.05, 0.05, 0.05, 1]
-        kw_f = dict(material=_add_tag_material(spec, "front")) if tags else {}
-        kw_b = dict(material=_add_tag_material(spec, "back")) if tags else {}
-        half = TAG_HALF if tags else SIGN_HALF
-        _add_box(body, f"{name}_sign_front", [off, 0, front_h], [0.005, half, half],
-                 rgba_sign, group=2, contype=0, conaffinity=0, **kw_f)
-        _add_box(body, f"{name}_sign_back", [-off, 0, back_h], [0.005, half, half],
-                 rgba_sign, yaw=np.pi, group=2, contype=0, conaffinity=0, **kw_b)
+        if not tags:
+            # One geometric sign per side (neural simulation).
+            dark = [0.05, 0.05, 0.05, 1]
+            _add_box(body, f"{name}_sign_front", [off, 0, front_h], [0.005, SIGN_HALF, SIGN_HALF],
+                     dark, group=2, contype=0, conaffinity=0)
+            _add_box(body, f"{name}_sign_back", [-off, 0, back_h], [0.005, SIGN_HALF, SIGN_HALF],
+                     dark, yaw=np.pi, group=2, contype=0, conaffinity=0)
+            return body
+        # Two AprilTags per side: chest (front, +x) and the back of the calves (back, -x).
+        # The first ID of each pair is on the person's left (+y local), as in the PDF.
+        for side, ids, x, h, yaw in (("front", CHEST_TAG_IDS, off, front_h, 0.0),
+                                     ("back", BACK_TAG_IDS, -off, back_h, np.pi)):
+            s = PERSON_TAG_SPREAD[side]
+            for tag_id, y in zip(ids, (s, -s)):
+                half = tag_half(tag_id)
+                _add_box(body, f"{name}_tag_{tag_id}", [x, y, h], [0.005, half, half], [1, 1, 1, 1],
+                         yaw=yaw, group=2, contype=0, conaffinity=0, material=_add_tag_material(spec, tag_id))
     return body
 
 
@@ -180,13 +203,17 @@ def build(layout: Layout, tags=False):
         _add_box(mb, "moving_briefcase_geom", [0, 0, 0], [0.225, 0.075, 0.175], [0.35, 0.1, 0.1, 1])
 
     if tags:
-        # Corner tags on a board across the corner, facing the diagonal (group 2: only cameras see them).
-        for name, (cx, cy), yaw in (("start_corner", (0.0, 0.0), np.pi / 4),
-                                    ("far_corner", (ROOM, ROOM), -3 * np.pi / 4)):
-            d = CORNER_TAG_INSET - 0.005
-            _add_box(wb, f"{name}_tag", [cx + d * np.cos(yaw), cy + d * np.sin(yaw), CORNER_TAG_HEIGHT],
-                     [0.005, TAG_HALF, TAG_HALF], [1, 1, 1, 1], yaw=yaw, group=2, contype=0, conaffinity=0,
-                     material=_add_tag_material(spec, name))
+        # Corner tags: one on each wall, CORNER_TAG_OFFSET from the corner, facing the room
+        # (group 2: only cameras see them).  (tag ID, position along the wall, yaw of its face.)
+        o, e = CORNER_TAG_OFFSET, 0.006
+        corner_tags = [(START_CORNER_TAG_IDS[0], (o, e), np.pi / 2),           # south wall
+                       (START_CORNER_TAG_IDS[1], (e, o), 0.0),                 # west wall
+                       (FAR_CORNER_TAG_IDS[0], (ROOM - o, ROOM - e), -np.pi / 2),   # north wall
+                       (FAR_CORNER_TAG_IDS[1], (ROOM - e, ROOM - o), np.pi)]        # east wall
+        for tag_id, (x, y), yaw in corner_tags:
+            half = tag_half(tag_id)
+            _add_box(wb, f"corner_tag_{tag_id}", [x, y, CORNER_TAG_HEIGHT], [0.005, half, half], [1, 1, 1, 1],
+                     yaw=yaw, group=2, contype=0, conaffinity=0, material=_add_tag_material(spec, tag_id))
     _add_person(spec, "guide", [0.2, 0.45, 0.85, 1], with_signs=True, sign_heights=layout.sign_heights,
                 tags=tags)
     for i in range(len(layout.walkers)):

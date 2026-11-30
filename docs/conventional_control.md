@@ -11,8 +11,8 @@ images and simulated scans (`simulation/run_conventional.py`). **Both run the sa
 ```mermaid
 flowchart TB
     subgraph Sensors
-        D415C[D415 colour<br/>back tag ID 0<br/>corner tags ID 2, 3]
-        C270[C270 rear<br/>chest tag ID 1]
+        D415C[D415 colour<br/>calf tags ID 0, 4<br/>corner tags ID 2, 6 / 3, 7]
+        C270[C270 rear<br/>chest tags ID 1, 5]
         D415D[D415 depth<br/>10 cm stacks]
         LIDAR[LD19 LiDAR<br/>plane at 16 cm]
         ODOM[Encoders + BNO055<br/>odometry]
@@ -61,10 +61,10 @@ flowchart TB
 |-------|----------------|---------------------|---------|
 | FOLLOW | start; tag seen again | Waits until the back tag is seen, then drives towards the person, 0.9 m from the back tag; VFH changes the direction around obstacles | "Guíame" (first time), "Te encontré", "Cuidado. Obstáculo" |
 | LOST | back tag unseen for > 0.5 s | Stops at once; for 5 s turns the front camera towards the last estimate, then sweeps slowly in place | "Espera. No veo", every 6 s |
-| APPROACH | far corner closer than 1.8 m, recognised by its tag (ID 3, front camera) or by the LiDAR | Asks the person to step aside and drives alone to the corner (go-to-goal + VFH) | "Llegamos a la esquina. Hazte a un lado, por favor" |
+| APPROACH | far corner closer than 1.8 m, recognised by its wall tags (ID 3, 7, front camera) or by the LiDAR | Asks the person to step aside and drives alone to the corner (go-to-goal + VFH) | "Llegamos a la esquina. Hazte a un lado, por favor" |
 | SIGNAL | front edge 0.7 m from the far corner (`approach_distance`), or 25 s in APPROACH | Stops for 3 s: the spoken phrase is the end-of-phase signal | "Fase uno completa. Ahora te guío de regreso" |
 | TURN_AROUND | after the signal | Turns in place towards the start; the person tracker restarts with the chest tag | – |
-| GUIDE | rear camera sees the chest tag and the robot faces the start | Drives to the start (odometry, corrected by the start corner tag ID 2 once seen), VFH around obstacles, slows down if the person falls behind | "Sígueme", "Te encontré" |
+| GUIDE | rear camera sees the chest tag and the robot faces the start | Drives to the start (odometry, corrected by the start corner tags ID 2, 6 once seen), VFH around obstacles, slows down if the person falls behind | "Sígueme", "Te encontré" |
 | WAIT_PERSON | person > 1.2 m away or chest tag unseen for > 2.5 s | Stops; for 5 s turns the rear camera towards the person, then sweeps | "Te espero", every 6 s |
 | DONE | within 0.25 m of the start (odometry corrected by the start corner tag), or the LiDAR sees the start corner at the start distance (also from WAIT_PERSON) | Stops | "Llegamos. Fin del recorrido" |
 
@@ -80,7 +80,7 @@ The state diagram with these transitions is the Archify diagram made for the pro
 | Depth obstacles + memory | `perception/depth_obstacles.py`, `obstacle_map.py` | See the 10 cm stacks the LiDAR misses, and remember them (20 s) when they leave the camera's 65° view | engineered |
 | Split-and-merge | `corners/line_extraction.py` | Wall segments from the scan | Nguyen et al. 2007 |
 | Corner detector | `corners/corner_detector.py` | Recognise the far corner by the robot itself (rule of the exam), confirm the start corner | engineered on Nguyen et al. 2007 |
-| Corner tags | `corners/corner_tag.py` | Recognise each corner by its own AprilTag (ID 2 start, ID 3 far), averaged in the odometry frame; corrects the odometry drift on the way back | AprilTag 3 (Krogius et al. 2019) |
+| Corner tags | `corners/corner_tag.py` | Recognise each corner by the AprilTags on its two walls (IDs 2, 6 start; 3, 7 far), averaged in the odometry frame; corrects the odometry drift on the way back | AprilTag 3 (Krogius et al. 2019) |
 | Follow controller | `navigation/controllers.py` | Keep 0.9 m behind the person, aim at where they are | Gockley et al. 2007 |
 | Go-to-goal | `navigation/controllers.py` | Drive back to the start corner with a proven stable law | Aicardi et al. 1995 |
 | VFH+ | `navigation/vfh.py` | Choose a free direction close to the desired one; slow down near obstacles | Borenstein & Koren 1991; Ulrich & Borenstein 1998 |

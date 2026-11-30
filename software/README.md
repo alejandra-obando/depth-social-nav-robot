@@ -98,15 +98,18 @@ aplay -L                                                       # speaker card ->
 - **Measure the camera poses** from `base_link` (middle of the wheel axle; heights in the YAML are from the
   floor) and write them in the YAML (`front_camera`, `rear_camera`, `depth_camera`).
 - **LiDAR:** keep `lidar.*` equal to the TF `base_link -> base_laser` of `robot.launch.py`.
-- **Print the tags:** `docs/tags/apriltags_tag36h11.pdf` (A3, made by `scripts/make_tags.py`), tag36h11,
-  black square **21 cm** (`tag_size`) with a white margin around it:
-  - **ID 0 on the back**, low (~0.30 m, the D415 looks almost horizontally);
-  - **ID 1 on the chest**, at ~1.10 m (the C270 looks ~47° up). See `../simulation/README.md` for why;
-  - **ID 2 in the start corner, ID 3 in the far corner**: on a board across the corner, facing the diagonal,
-    centre ~0.30 m above the floor (higher leaves the D415 view when the robot is close).
+- **Print the tags:** `docs/tags/apriltags_todos_A4.pdf` (A4, made by `scripts/make_tags.py`), tag36h11 with
+  a white margin; the size of each black square is a YAML parameter:
+  - **IDs 0 and 4 on the back of the left and right calf**, 8 cm (`back_tag_ids`, `back_tag_size`): the D415
+    looks almost horizontally from ~10 cm; either calf is enough, both are averaged;
+  - **IDs 1 and 5 on the chest**, left and right, 12 cm, at ~1.10 m (`chest_tag_ids`, `chest_tag_size`; the
+    C270 looks ~47° up, see `../simulation/README.md` for why);
+  - **two tags per corner, one on each wall**, 15 cm (`corner_tag_size`): start corner IDs 2 (left wall) and 6
+    (right wall), far corner IDs 3 and 7, "left / right" looking into the corner from the room; centre
+    `corner_tag_offset` (~0.30 m) from the corner along the wall, ~0.40 m above the floor. The walls run at 45°
+    to the start-frame x axis, so each tag gives the corner without measuring the tag's orientation.
 - Measure `start_to_corner`: distance from the robot's start position to the start corner, and
-  `corner_tag_inset`: from the corner to the centre of its tag (a board as wide as the tag piece across the
-  corner: ~0.13 m).
+  `corner_tag_offset`.
 
 ### 5. Run
 

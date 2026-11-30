@@ -9,7 +9,7 @@ in simulation is the logic that runs on the robot.
         -> PersonTracker (Kalman)          person distance and bearing
         -> ObstacleMap                     LiDAR + remembered depth points
         -> CornerConfirmer x 2             far corner (phase 1), start corner (phase 2), from the LiDAR
-        -> CornerTag x 2                   the same corners from their AprilTags (front camera)
+        -> CornerTag x 2                   the same corners from their wall AprilTags (front camera)
         -> StateMachine                    FOLLOW / LOST / APPROACH / SIGNAL / TURN_AROUND / GUIDE / WAIT_PERSON / DONE
         -> FollowController or GoToGoal    desired direction and speed
         -> VFH                             direction that avoids obstacles
@@ -21,8 +21,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from corners.corner_detector import CornerConfirmer
-from corners.corner_tag import CornerTag
+from corners.corner_tag import CornerTag, wall_offsets
 from perception.obstacle_map import ObstacleMap
+from perception.apriltag_detector import combine
 from perception.person_tracker import PersonTracker, to_robot
 
 from .controllers import FollowController, GoToGoal
@@ -52,13 +53,15 @@ class Command:
 
 @dataclass
 class Params:
-    # Tags (tag36h11): the back tag is seen by the front camera, the chest tag by the rear camera.
-    back_tag_id: int = 0
-    chest_tag_id: int = 1
+    # Tags (tag36h11, docs/tags/apriltags_todos_A4.pdf): the calf tags (back of the legs) are
+    # seen by the front camera, the chest tags by the rear camera; any of them is the person.
+    back_tag_ids: tuple = (0, 4)
+    chest_tag_ids: tuple = (1, 5)
     # Corner tags, seen by the front camera: start corner (phase 2) and far corner (phase 1).
-    start_corner_tag_id: int = 2
-    far_corner_tag_id: int = 3
-    corner_tag_inset: float = 0.13    # corner to the centre of its tag, along the diagonal [m]
+    # (left wall, right wall) as seen from the room looking into the corner.
+    start_corner_tag_ids: tuple = (2, 6)
+    far_corner_tag_ids: tuple = (3, 7)
+    corner_tag_offset: float = 0.30   # corner to the centre of each corner tag, along its wall [m]
     # Room geometry, used only as loose priors for the corner detector.
     room_size: float = 7.0
     start_to_corner: float = 0.85     # distance from the start pose back to the start corner [m]
@@ -96,6 +99,12 @@ class Params:
     obstacle_speed: float = 0.5
 
 
+def _pair(ids):
+    """(left, right) from a list of corner tag IDs; a single ID counts as the left one."""
+    ids = list(ids) + [-1, -1]
+    return int(ids[0]), int(ids[1])
+
+
 class Navigator:
     def __init__(self, params: Params = None):
         p = self.p = params or Params()
@@ -106,8 +115,9 @@ class Navigator:
                                           expected_radius=p.far_corner_radius)
         self.home_corner = CornerConfirmer(max_distance=p.start_to_corner + 0.6,
                                            expected=(-p.start_to_corner, 0.0), expected_radius=p.home_corner_radius)
-        self.far_tag = CornerTag(p.far_corner_tag_id, inset=p.corner_tag_inset)
-        self.home_tag = CornerTag(p.start_corner_tag_id, inset=p.corner_tag_inset)
+        # In the start frame the far corner is straight ahead (+x) and the start corner behind (-x).
+        self.far_tag = CornerTag(wall_offsets(*_pair(p.far_corner_tag_ids), (1.0, 0.0), p.corner_tag_offset))
+        self.home_tag = CornerTag(wall_offsets(*_pair(p.start_corner_tag_ids), (-1.0, 0.0), p.corner_tag_offset))
         self.home = np.zeros(2)
         self.fsm = StateMachine(lost_time=p.lost_time, wait_lost_time=p.wait_lost_time, signal_time=p.signal_time,
                                 wait_distance=p.wait_distance, resume_distance=p.resume_distance,
@@ -128,12 +138,16 @@ class Navigator:
         self.tracker.predict(dt)
         self.obstacles.step(dt)
 
-        # Person: only the tag of the current phase, from the camera that faces it.
-        want = ("front", p.back_tag_id) if state.phase == 1 else ("rear", p.chest_tag_id)
+        # Person: only the tags of the current phase, from the camera that faces them. All the
+        # person's tags seen in this period (e.g. both calves) make one measurement: their mean.
+        cam, ids = ("front", p.back_tag_ids) if state.phase == 1 else ("rear", p.chest_tag_ids)
+        person = combine(obs.tags, ids, cam)
+        if person is not None:
+            self.tracker.update(pose, person)
         for t in obs.tags:
-            if (t.camera, t.tag_id) == want:
-                self.tracker.update(pose, t)
-            elif t.camera == "front" and state in (State.FOLLOW, State.APPROACH, State.APPROACH_BLOCKED):
+            if t.camera == cam and t.tag_id in ids:
+                continue
+            if t.camera == "front" and state in (State.FOLLOW, State.APPROACH, State.APPROACH_BLOCKED):
                 self.far_tag.update(pose, t)
             elif t.camera == "front" and state.phase == 2:
                 self.home_tag.update(pose, t)

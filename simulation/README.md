@@ -29,9 +29,10 @@ python -m mujoco.viewer --mjcf="simulation/xml 2 cameras set.xml"
 `run_conventional.py` runs `software/src/navigation/navigation/navigator.py`, **the same code as the ROS 2
 node**, and gives it what the real sensors would:
 
-- the person's signs carry real **tag36h11** images (ID 0 on the back, ID 1 on the chest, black square 21 cm,
-  as printed from `docs/tags/`), and the start and far corners carry ID 2 and ID 3 on a board across the corner,
-  0.30 m high;
+- the person carries real **tag36h11** images as printed from `docs/tags/apriltags_todos_A4.pdf`: IDs 0 and 4
+  on the back of the calves (8 cm black square, 0.30 m high), IDs 1 and 5 on the chest (12 cm, 1.10 m high);
+  each corner carries two 15 cm tags, one on each wall, 0.30 m from the corner and 0.40 m high (start 2 and 6,
+  far 3 and 7);
   the D415 colour and C270 images are **rendered** (640 × 360) and passed to the robot's AprilTag detector;
 - the D415 **depth image is rendered** and passed to the robot's depth-obstacle code;
 - the LD19 scan and the odometry come from `sensors.py`, as for the neural architecture.
@@ -61,11 +62,15 @@ sweep, spoken alerts; in `people` and `full` a person crosses between the robot 
 
 | Scenario | Both phases done | Link losses (phase 1) | Longest loss [s] | Waits (phase 2) | Serious faults | Minor faults | Max distance [m] | Time > 1.5 m [s] | Start error [m] | Mean time [s] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| empty | 6/6 | 0 | 0.0 | 6 | 0 | 0 | 1.40 | 0.0 | 0.25 | 101 |
-| static | 6/6 | 83 | 1.5 | 15 | 0 | 0 | 1.41 | 0.0 | 0.25 | 118 |
-| moving | 6/6 | 83 | 1.5 | 15 | 0 | 0 | 1.41 | 0.0 | 0.25 | 118 |
-| people | 6/6 | 105 | 2.1 | 16 | 0 | 0 | 1.41 | 0.0 | 0.25 | 123 |
-| full | 6/6 | 104 | 1.6 | 16 | 0 | 0 | 1.41 | 0.0 | 0.25 | 123 |
+| empty | 6/6 | 0 | 0.0 | 6 | 0 | 0 | 1.40 | 0.0 | 0.23 | 101 |
+| static | 6/6 | 61 | 1.4 | 8 | 0 | 0 | 1.40 | 0.0 | 0.23 | 115 |
+| moving | 6/6 | 61 | 1.4 | 8 | 0 | 0 | 1.40 | 0.0 | 0.23 | 115 |
+| people | 6/6 | 77 | 1.9 | 6 | 0 | 0 | 1.40 | 0.0 | 0.23 | 119 |
+| full | 6/6 | 76 | 1.9 | 7 | 0 | 0 | 1.40 | 0.0 | 0.23 | 120 |
+
+With two tags per side (calves 8 cm, chest 12 cm) instead of one 21 cm tag per side there are fewer losses
+(static 83 -> 61, people 105 -> 77) and fewer waits in phase 2 (15-16 -> 6-8): when a leg or an arm hides one
+tag the other is usually in view.
 
 No collisions. In all 30 runs the end-of-phase signal is given with the robot's front edge 0.70 m from the far
 corner (APPROACH: the guide steps aside and the robot drives to the corner alone). Losses and waits are summed over the 6 seeds; losses count only while following (not while the guide is stepping aside). A "link loss" is every time the back tag goes

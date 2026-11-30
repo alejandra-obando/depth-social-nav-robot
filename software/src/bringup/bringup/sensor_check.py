@@ -25,23 +25,24 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image, LaserScan
 
+from navigation.navigator import Params
 from perception.apriltag_detector import TagDetector
 from perception.camera import Intrinsics, Mount
 from perception.depth_obstacles import DepthObstacles
 
 from .checks import describe_lidar, describe_points, describe_tags
 from .frames import scan_points
-from .social_nav_node import CAMERAS, TOPICS, depth_to_metres, image_to_gray
+from .social_nav_node import CAMERAS, TOPICS, depth_to_metres, image_to_gray, tag_sizes
 
 class SensorCheck(Node):
     def __init__(self):
         super().__init__("sensor_check")
         self.check = self.declare_parameter("check", "front").value
-        self.declare_parameter("tag_size", 0.21)
-        self.declare_parameter("back_tag_id", 0)
-        self.declare_parameter("chest_tag_id", 1)
-        self.declare_parameter("start_corner_tag_id", 2)
-        self.declare_parameter("far_corner_tag_id", 3)
+        P = Params()
+        for k in ("back", "chest", "start_corner", "far_corner"):
+            self.declare_parameter(f"{k}_tag_ids", getattr(P, f"{k}_tag_ids"))
+        for k, v in (("back", 0.08), ("chest", 0.12), ("corner", 0.15)):
+            self.declare_parameter(f"{k}_tag_size", v)
         for k, v in TOPICS.items():
             self.declare_parameter(f"topics.{k}", v)
         for cam, values in CAMERAS.items():
@@ -85,10 +86,11 @@ class SensorCheck(Node):
         if self.check == "depth":
             self.handler = DepthObstacles(intr, self._mount(cam))
         else:
-            self.handler = TagDetector(self.check, intr, self._mount(cam),
-                                       tag_size=self.get_parameter("tag_size").value,
-                                       ids=[self.get_parameter(f"{k}_tag_id").value
-                                            for k in ("back", "chest", "start_corner", "far_corner")],
+            g = self.get_parameter
+            ids = Params(**{f"{k}_tag_ids": list(g(f"{k}_tag_ids").value)
+                            for k in ("back", "chest", "start_corner", "far_corner")})
+            sizes = tag_sizes(ids, **{k: g(f"{k}_tag_size").value for k in ("back", "chest", "corner")})
+            self.handler = TagDetector(self.check, intr, self._mount(cam), tag_size=sizes, ids=tuple(sizes),
                                        decimate=2.0)
 
     def _due(self):

@@ -144,3 +144,28 @@ def test_obstacle_memory_skips_what_the_lidar_sees():
     m.add_scan(np.array([]), np.array([]))                    # the person walks away
     pts = m.points((0, 0, 0))
     assert len(pts) == 1 and np.allclose(pts[0], [0.8 * np.cos(np.radians(30)), 0.4], atol=0.03)
+
+
+def test_tag_size_per_id():
+    """An 8 cm calf tag and a 15 cm corner tag, both 1.5 m away: each needs its own size."""
+    import cv2
+    from perception.apriltag_detector import TagDetector, combine
+
+    k = Intrinsics.from_fov(640, 360, 42.0)
+    d = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
+    img = np.full((360, 640), 255, np.uint8)
+    for tag_id, size, cx in ((4, 0.08, 200), (7, 0.15, 440)):
+        px = int(round(k.fx * size / 1.5))
+        t = cv2.aruco.generateImageMarker(d, tag_id, px)
+        img[180 - px // 2:180 - px // 2 + px, cx - px // 2:cx - px // 2 + px] = t
+    det = TagDetector("front", k, Mount.from_angles(0.0, 0.0, 0.0), tag_size={4: 0.08, 7: 0.15})
+    obs = {o.tag_id: o for o in det.detect(img)}
+    assert set(obs) == {4, 7}
+    for o in obs.values():
+        assert abs(o.x - 1.5) < 0.04
+    # The same image with one size for all: the calf tag comes out almost twice as far.
+    wrong = {o.tag_id: o for o in TagDetector("front", k, Mount.from_angles(0, 0, 0), tag_size=0.15).detect(img)}
+    assert wrong[4].x > 2.5
+    # combine: the person's tags only, averaged.
+    assert combine(list(obs.values()), (0, 4)).tag_id == 4
+    assert combine(list(obs.values()), (1, 5)) is None

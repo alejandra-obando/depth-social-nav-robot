@@ -91,6 +91,15 @@ def yaw_of(q):
     return float(np.arctan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
 
 
+def tag_sizes(params, back, chest, corner):
+    """{tag_id: black square side [m]} for every tag the controller uses."""
+    sizes = {}
+    for ids, size in ((params.back_tag_ids, back), (params.chest_tag_ids, chest),
+                      (params.start_corner_tag_ids, corner), (params.far_corner_tag_ids, corner)):
+        sizes.update({int(i): float(size) for i in ids if int(i) >= 0})
+    return sizes
+
+
 def stamp(msg):
     t = msg.header.stamp
     return t.sec + t.nanosec * 1e-9
@@ -110,7 +119,10 @@ class SensorTask(Node):
         self.declare_parameter("depth_rate", 6.0)        # plan: 5-8 Hz
         self.declare_parameter("use_depth", True)        # false if the Pi cannot keep up (LiDAR only)
         self.declare_parameter("corner_rate", 3.0)      # front images per second in phase 2 (start corner tag)
-        self.declare_parameter("tag_size", 0.21)
+        # Black square of the printed tags [m] (docs/tags/apriltags_todos_A4.pdf).
+        self.declare_parameter("back_tag_size", 0.08)     # calves
+        self.declare_parameter("chest_tag_size", 0.12)
+        self.declare_parameter("corner_tag_size", 0.15)
         self.declare_parameter("tag_decimate", 2.0)
         # LD19 pose on the second-term robot (robot.launch.py, TF base_link -> base_laser).
         self.declare_parameter("lidar.x", 0.089)
@@ -153,10 +165,10 @@ class SensorTask(Node):
                 self.depth = DepthObstacles(self._intrinsics(msg, cam), self.mounts["depth_camera"])
             return
         if cam not in self.detectors:
+            sizes = tag_sizes(self.params, **{k: self.get_parameter(f"{k}_tag_size").value
+                                              for k in ("back", "chest", "corner")})
             self.detectors[cam] = TagDetector(cam, self._intrinsics(msg, cam), self.mounts[f"{cam}_camera"],
-                                              tag_size=self.get_parameter("tag_size").value,
-                                              ids=(self.params.back_tag_id, self.params.chest_tag_id,
-                                                   self.params.start_corner_tag_id, self.params.far_corner_tag_id),
+                                              tag_size=sizes, ids=tuple(sizes),
                                               decimate=self.get_parameter("tag_decimate").value)
             self.get_logger().info(f"{cam} tag detector ready")
 

@@ -14,13 +14,17 @@ social_nav_node:
     depth_rate: 6.0             # depth images processed per second (plan: 5-8 Hz)
     use_depth: true             # required for motion in this deployment
     corner_rate: 3.0            # front images per second in phase 2 (start corner tag)
-    tag_size: 0.21              # side of the black square of the printed tags [m] (docs/tags/)
-    tag_decimate: 2.0           # AprilTag quad_decimate: 2 halves the image (faster on the Pi)
-    back_tag_id: 0              # tag36h11 ID on the person's back (seen by the D415)
-    chest_tag_id: 1             # tag36h11 ID on the person's chest (seen by the C270)
-    start_corner_tag_id: 2      # tag36h11 ID in the start corner (seen by the D415 in phase 2)
-    far_corner_tag_id: 3        # tag36h11 ID in the far corner (seen by the D415 in phase 1)
-    corner_tag_inset: 0.13      # MEASURE: corner to the centre of its tag, along the diagonal [m]
+    tag_decimate: 2.0           # AprilTag quad_decimate: 2 halves the image (faster on the Pi; try 1.0 for the 8 cm calf tags)
+    # Printed tags: docs/tags/apriltags_todos_A4.pdf.  Sizes = side of the BLACK square [m] (measure the print).
+    back_tag_ids: [0, 4]        # back of the left and right calf (seen by the D415 in phase 1)
+    back_tag_size: 0.08
+    chest_tag_ids: [1, 5]       # left and right of the chest (seen by the C270 in phase 2)
+    chest_tag_size: 0.12
+    # Two tags per corner, one on each wall: [left wall, right wall] looking INTO the corner from the room.
+    start_corner_tag_ids: [2, 6]
+    far_corner_tag_ids: [3, 7]
+    corner_tag_size: 0.15
+    corner_tag_offset: 0.30     # MEASURE: corner to the centre of each corner tag, along its wall [m]
 
     room_size: 7.0              # [m]
     start_to_corner: 0.85       # MEASURE: start pose to the start corner [m]

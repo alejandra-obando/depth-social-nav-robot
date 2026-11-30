@@ -44,7 +44,7 @@ def parse_station(text):
 class Comparer:
     """Both detectors with the same intrinsics; ``run(gray)`` -> one dict per method."""
 
-    def __init__(self, intrinsics, tag_size=0.21, decimate=2.0, min_margin=20.0, ids=(0, 1, 2, 3)):
+    def __init__(self, intrinsics, tag_size=0.21, decimate=2.0, min_margin=20.0, ids=(0, 1, 2, 3, 4, 5, 6, 7)):
         lens = Mount.from_angles(0.0, 0.0, 0.0)               # results relative to the lens
         self.april = TagDetector("cam", intrinsics, lens, tag_size=tag_size, ids=ids,
                                  min_margin=min_margin, decimate=decimate)

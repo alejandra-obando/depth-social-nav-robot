@@ -10,6 +10,7 @@ from std_msgs.msg import String
 from navigation.controllers import FollowController
 from navigation.interlock import fresh
 from navigation.state_machine import State
+from perception.apriltag_detector import combine
 from .social_nav_node import SensorTask, stamp, image_to_gray
 
 
@@ -61,8 +62,8 @@ class TrackingNode(SensorTask):
         if not fresh(self.now(), ts, .25):
             return
         tags = self.detectors[cam].detect(image_to_gray(msg))
-        ident = self.params.back_tag_id if cam == "front" else self.params.chest_tag_id
-        target = next((t for t in tags if t.tag_id == ident), None)
+        ids = self.params.back_tag_ids if cam == "front" else self.params.chest_tag_ids
+        target = combine(tags, ids)          # mean of the person's tags in view (both calves, both chest tags)
         dt = ts - self.latest[cam]
         self.latest[cam] = ts
         v = omega = 0.
