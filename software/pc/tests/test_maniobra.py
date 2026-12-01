@@ -39,36 +39,36 @@ def avisos(vigia, segundos, medidas, t0=0):
 
 def test_esquina_cercana_se_avisa_en_odom_cada_200_ms():
     v = VigiaEsquina(ParamsEsquina(), CAM)
-    a = avisos(v, 2.0, tags((3, "esquina_lejana", (1.5, 0.3))))
-    assert len(a) == 10 and v.objetivo == 3
+    a = avisos(v, 2.0, tags((6, "esquina_lejana", (1.5, 0.3))))
+    assert len(a) == 10 and v.objetivo == 6
     assert a[-1] == {"rol": "esquina_lejana", "x": 1.5, "y": 0.3}
 
 
 def test_esquina_lejos_o_rol_no_configurado_no_se_avisa():
-    assert avisos(VigiaEsquina(ParamsEsquina(), CAM), 2.0, tags((3, "esquina_lejana", (2.1, 0.0)))) == []
-    solo_lejana = VigiaEsquina(ParamsEsquina(roles=("esquina_lejana",)), CAM)
-    assert avisos(solo_lejana, 2.0, tags((2, "esquina_inicio", (1.0, 0.0)))) == []
+    assert avisos(VigiaEsquina(ParamsEsquina(), CAM), 2.0, tags((6, "esquina_lejana", (2.1, 0.0)))) == []
+    solo_lejana = VigiaEsquina(ParamsEsquina(), CAM)
+    assert avisos(solo_lejana, 2.0, tags((3, "esquina_inicio", (1.0, 0.0)))) == []
 
 
 def test_deteccion_suelta_de_esquina_no_basta():
     v = VigiaEsquina(ParamsEsquina(), CAM)
     for k in range(20):
-        medidas = tags((3, "esquina_lejana", (1.2, 0.0))) if k % 20 < 2 else []
+        medidas = tags((6, "esquina_lejana", (1.2, 0.0))) if k % 20 < 2 else []
         assert v(k * 40 * MS, (0.0, 0.0, 0.0), medidas) is None
 
 
 def test_de_dos_esquinas_fija_la_mas_cercana_y_no_cambia():
-    v = VigiaEsquina(ParamsEsquina(), CAM)
-    a = avisos(v, 1.0, tags((3, "esquina_lejana", (1.6, -0.4)), (2, "esquina_inicio", (1.1, 0.5))))
-    assert v.objetivo == 2 and {x["rol"] for x in a} == {"esquina_inicio"}
-    assert avisos(v, 1.0, tags((3, "esquina_lejana", (0.6, 0.0))), t0=2 * S) == []
+    v = VigiaEsquina(ParamsEsquina(roles=("esquina_inicio", "esquina_lejana")), CAM)
+    a = avisos(v, 1.0, tags((6, "esquina_lejana", (1.6, -0.4)), (3, "esquina_inicio", (1.1, 0.5))))
+    assert v.objetivo == 3 and {x["rol"] for x in a} == {"esquina_inicio"}
+    assert avisos(v, 1.0, tags((6, "esquina_lejana", (0.6, 0.0))), t0=2 * S) == []
 
 
 def test_suelta_la_esquina_que_deja_de_ver_y_avisa_la_otra():
-    v = VigiaEsquina(ParamsEsquina(), CAM)
-    avisos(v, 1.0, tags((2, "esquina_inicio", (1.0, 0.5))))
-    a = avisos(v, 1.0, tags((3, "esquina_lejana", (1.2, 0.0))), t0=5 * S)
-    assert v.objetivo == 3 and a and {x["rol"] for x in a} == {"esquina_lejana"}
+    v = VigiaEsquina(ParamsEsquina(roles=("esquina_inicio", "esquina_lejana")), CAM)
+    avisos(v, 1.0, tags((3, "esquina_inicio", (1.0, 0.5))))
+    a = avisos(v, 1.0, tags((6, "esquina_lejana", (1.2, 0.0))), t0=5 * S)
+    assert v.objetivo == 6 and a and {x["rol"] for x in a} == {"esquina_lejana"}
 
 
 def test_persona_detras_necesita_un_segundo_seguido():
@@ -82,9 +82,11 @@ def test_persona_detras_necesita_un_segundo_seguido():
     assert not any(v(k * 40 * MS, []) for k in range(60))
 
 
-def test_la_config_trae_las_dos_esquinas():
+def test_la_config_distingue_la_esquina_lejana_6_de_la_llegada_3():
     c = cargar_config()
-    assert c.esquina.roles == ("esquina_inicio", "esquina_lejana") and c.esquina.exigir_detras
+    assert c.esquina.roles == ("esquina_lejana",) and c.esquina.roles_llegada == ("esquina_inicio",)
+    r = cargar_roles()
+    assert r["esquina_lejana"].ids == (6,) and r["esquina_inicio"].ids == (3,) and c.esquina.exigir_detras
 
 
 class Mundo:
@@ -112,9 +114,9 @@ class Mundo:
             atras = False                       # en el regreso llegan cuadros de las dos cámaras
         cam = CAM_C270 if atras else CAM_D415
         if cam == CAM_D415:
-            otros = [(3, self.tamano, self.esquina)]
+            otros = [(6, self.tamano, self.esquina)]
             if self.llegada:
-                otros.append((6, cargar_roles()["esquina_inicio"].tamano, self.llegada))
+                otros.append((3, cargar_roles()["esquina_inicio"].tamano, self.llegada))
             img = dibujar(self.persona, self.pose, otros=otros)
         else:                                   # cámara trasera: el pecho, 1 m detrás
             img = dibujar(None, otros=[(1, 0.0755, (1.0, 0.0))] if self.atras else [])

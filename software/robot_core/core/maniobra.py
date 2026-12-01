@@ -8,7 +8,7 @@
                de él (como en APPROACH); si no, termina donde arrancó, solo con odometría.
   Resto        PASS; en SIGNAL y WAIT_PERSON el robot queda quieto.
 
-Un tag de esquina a menos de `radio_inicio` de donde arrancó es el de llegada: no termina la fase 1.
+Cada fase tiene su tag (pc/tags.yaml): esquina_lejana al ir y esquina_inicio (llegada) al volver.
 
 La ruta es la odometría guardada desde que se vio a la persona por primera vez (el robot aún no se
 había movido) hasta la esquina, sin los bucles.
@@ -47,7 +47,6 @@ class ParamsManiobra:
     v_guia: float = 0.15          # [m/s]
     tolerancia_inicio: float = 0.15  # [m]
     radio_ajuste: float = 1.0     # [m] del inicio: desde aquí se busca el tag de llegada
-    radio_inicio: float = 2.0     # [m] del inicio: un tag de esquina más cerca es el de llegada
 
 
 def _envolver(a: float) -> float:
@@ -77,14 +76,9 @@ class NavegacionEsquina(Navegacion):
         self._inicio: tuple[float, float, float] | None = None   # pose al terminar de girar
 
     def acepta(self, evento: Evento, estado: EstadoGlobal) -> bool:
-        if (evento.tipo != Tipo.ESQUINA_VISTA or not self.ruta
-                or estado.fsm.estado not in (Estado.FOLLOW, Estado.LOST)):
-            return True
-        try:
-            xy = (float(evento.datos["x"]), float(evento.datos["y"]))
-        except (KeyError, TypeError, ValueError):
-            return True
-        return math.dist(xy, self.ruta[0]) >= self.p.radio_inicio
+        """El tag de llegada (esquina_inicio) no cuenta en la fase 1."""
+        return not (evento.tipo == Tipo.ESQUINA_VISTA and evento.datos.get("rol") == "esquina_inicio"
+                    and estado.fsm.estado in (Estado.FOLLOW, Estado.LOST, Estado.APPROACH))
 
     def tick(self, scan, obstaculos_profundidad, odom: Pose | None, estado: EstadoGlobal) -> SalidaNavegacion:
         nombre = estado.fsm.estado
@@ -130,12 +124,8 @@ class NavegacionEsquina(Navegacion):
             return SalidaNavegacion(cmd=(0.0, 0.0))
         aqui = (odom.x, odom.y)
         self.afinando = self._llegada is not None or math.dist(aqui, self.ruta[0]) <= p.radio_ajuste
-        if self.afinando:
-            e = estado.esquinas
-            tag = e.inicio if e.ultima == "esquina_inicio" else e.lejana
-            # Las posiciones guardadas de la fase 1 quedan lejos del inicio: no pasan este filtro.
-            if tag is not None and math.dist(tag, self.ruta[0]) < p.radio_inicio:
-                self._llegada = tag
+        if self.afinando and estado.esquinas.inicio is not None:
+            self._llegada = estado.esquinas.inicio
         if self._llegada is not None:
             cmd = self._hacia_tag(odom, self._llegada)
             if cmd is None:

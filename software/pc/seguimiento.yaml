@@ -41,9 +41,10 @@ seguimiento:
 # Maniobra de la esquina: lo que el PC avisa al robot (las velocidades y los 0.5 m están en
 # robot_core/core/maniobra.py).
 esquina:
-  # Cualquiera sirve en las dos esquinas: el robot toma por tag de llegada el que esté a menos de 2 m
-  # de donde arrancó (robot_core/core/maniobra.py) y ese no termina la fase 1.
-  roles: [esquina_inicio, esquina_lejana]
+  # Los IDs de cada rol están en tags.yaml: fase 1 = tag 6, llegada = tag 3.
+  roles: [esquina_lejana]          # fase 1: solo esta termina el seguimiento
+  roles_llegada: [esquina_inicio]  # GUIDE: solo esta sirve para el ajuste final
+  activar_llegada: 3.0             # [m] el robot solo lo usa a menos de 1 m del inicio
   activar: 2.0             # [m] desde el centro del robot: más cerca, empieza a ir hacia el tag
   # Distancia ESTIMADA por la C270 con tags.yaml; sale ~1.6 veces menor que la real
   # (calibracion/20261130_194216: 1.5 m reales -> 0.93; 2.0 -> 1.25). 1.0 equivale a ~1.6 m.

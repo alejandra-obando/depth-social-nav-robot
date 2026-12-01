@@ -63,7 +63,7 @@ class Banco:
 
 
 @pytest.mark.parametrize("esquina,rol,yaw", [((1.7, 0.0), "esquina_lejana", 0.0),
-                                             ((1.2, 0.8), "esquina_inicio", 0.0),
+                                             ((1.2, 0.8), "esquina_lejana", 0.0),
                                              ((-0.9, -1.1), "esquina_lejana", 3.0)])
 def test_va_a_la_esquina_avisa_gira_avanza_y_espera(esquina, rol, yaw):
     b = Banco(esquina, rol, yaw)
@@ -156,11 +156,9 @@ def test_la_ruta_borra_los_rodeos():
 
 def test_el_tag_de_llegada_no_termina_la_fase_1():
     nav = NavegacionEsquina()
-    nav.ruta = [(0.0, 0.0)]
-    cerca = Evento(Tipo.ESQUINA_VISTA, {"rol": "esquina_inicio", "x": -0.8, "y": 0.0})
-    lejos = Evento(Tipo.ESQUINA_VISTA, {"rol": "esquina_lejana", "x": 5.0, "y": 1.0})
-    for estado in (Estado.FOLLOW, Estado.LOST):
+    llegada = Evento(Tipo.ESQUINA_VISTA, {"rol": "esquina_inicio", "x": 5.0, "y": 0.0})
+    lejana = Evento(Tipo.ESQUINA_VISTA, {"rol": "esquina_lejana", "x": 0.8, "y": 1.0})
+    for estado in (Estado.FOLLOW, Estado.LOST, Estado.APPROACH):
         g = EstadoGlobal(fsm=InfoFsm(estado))
-        assert not nav.acepta(cerca, g) and nav.acepta(lejos, g)
-    assert nav.acepta(cerca, EstadoGlobal(fsm=InfoFsm(Estado.GUIDE)))
-
+        assert not nav.acepta(llegada, g) and nav.acepta(lejana, g)
+    assert nav.acepta(llegada, EstadoGlobal(fsm=InfoFsm(Estado.GUIDE)))

@@ -181,7 +181,7 @@ def test_guide_con_objeto_dinamico_en_la_ruta_espera_y_sigue_sin_decir_sigueme()
 
 
 def test_guide_ignora_los_eventos_de_seguimiento():
-    m = Mundo(Estado.GUIDE, pose=(2.5, 0.0, math.pi), inicio=(0.0, 0.0), persona=(3.2, 0.0))
+    m = _vuelta_con_ruta()
     for e in (Tipo.PERSONA_PERDIDA, Tipo.PERSONA_LEJOS, Tipo.PERSONA_DETRAS, Tipo.ESQUINA_VISTA):
         m.n.recibir_evento(Evento(e), m.t, m.t)
     m.correr(1.0)
@@ -215,3 +215,15 @@ def test_approach_con_obstaculo_lo_rodea_y_no_repite_la_espera_tras_un_bloqueo()
     # la espera inicial de 5 s se cumple una sola vez
     quieto = [h for h in m.hist if h[0] == Estado.APPROACH and h[1] == 0 and h[2] == 0]
     assert len(quieto) < round(7.0 / DT)
+
+
+PARED = [(2.70, k * 0.25) for k in range(-4, 5)]                  # 5 cm por delante del tag
+EN_L = [(2.75, k * 0.25) for k in range(-3, 4)] + [(2.75 - k * 0.25, 0.55) for k in range(4)]
+
+
+@pytest.mark.parametrize("soporte", [PARED, EN_L, [(2.60, 0.0)]], ids=["pared", "en_L", "poste"])
+def test_approach_no_esquiva_el_soporte_del_tag_de_la_esquina(soporte):
+    """completa_1130_204603: a 0.6 m del tag la evasión tomaba su soporte por obstáculo y oscilaba."""
+    m = Mundo(esquina=(2.6, 0.0), objetos=soporte, persona=(-0.7, 0.0))
+    m.hasta(Estado.SIGNAL, 60.0)
+    assert m.distancia_a((2.6, 0.0)) == pytest.approx(0.5, abs=0.05) and abs(m.y) < 0.05

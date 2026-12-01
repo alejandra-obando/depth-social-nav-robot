@@ -18,7 +18,7 @@ trasera ve a la persona detrás, y PERSONA_NO_DETRAS si en el regreso la deja de
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -67,8 +67,10 @@ class Params:
 
 @dataclass(frozen=True)
 class ParamsEsquina:
-    roles: tuple = ("esquina_inicio", "esquina_lejana")   # esquinas que se avisan
+    roles: tuple = ("esquina_lejana",)           # fase 1: esquinas que se avisan
     activar: float = 1.8         # [m] desde base_link: más cerca que esto, ESQUINA_VISTA
+    roles_llegada: tuple = ("esquina_inicio",)   # GUIDE: tags de llegada que se avisan
+    activar_llegada: float = 3.0 # [m]
     detras: float = 1.8          # [m] a la cámara trasera: la persona ya está detrás
     t_detras: float = 1.0        # [s] seguidos viéndola
     t_sin_detras: float = 2.0    # [s] en GUIDE sin verla cerca -> PERSONA_NO_DETRAS
@@ -91,8 +93,9 @@ def cargar_config(ruta: str | Path = AQUI / "seguimiento.yaml") -> Config:
     if desconocidos:
         raise ValueError(f"parametros desconocidos en {ruta}: {sorted(desconocidos)}")
     esquina = dict(d.get("esquina", {}))
-    if "roles" in esquina:
-        esquina["roles"] = tuple(esquina["roles"])
+    for clave in ("roles", "roles_llegada"):
+        if clave in esquina:
+            esquina[clave] = tuple(esquina[clave])
     return Config(Params(**s), ParamsEsquina(**esquina), MontajeCamara(**d.get("camara_d415", {})),
                   float(d.get("deteccion", {}).get("margen_min", 30.0)))
 
@@ -283,7 +286,10 @@ class Seguidor:
         self.control = ControlSeguir(self.p)
         self.busqueda = Busqueda(self.p)
         self.fusion = FusionPiernas()
-        self.esquina = VigiaEsquina(self.config.esquina, self.config.camara)
+        e = self.config.esquina
+        self.esquina = VigiaEsquina(e, self.config.camara)
+        self.llegada = VigiaEsquina(replace(e, roles=e.roles_llegada, activar=e.activar_llegada),
+                                    self.config.camara)
         self.detras = VigiaDetras(self.config.esquina)
         self.reiniciar()
 
@@ -304,6 +310,7 @@ class Seguidor:
         self.busqueda.reiniciar()
         self.fusion.reiniciar()
         self.esquina.reiniciar()
+        self.llegada.reiniciar()
         self.detras.reiniciar()
         self._t_espera: int | None = None      # entrada a WAIT_PERSON
         self._t_atras: int | None = None       # última vez que iba detrás en GUIDE
@@ -417,19 +424,22 @@ class Seguidor:
                           s: Salida) -> None:
         if nombre is None:
             return
+        # Cada fase tiene su tag: el de la esquina lejana al ir y el de llegada al volver (GUIDE).
+        vigia = (self.llegada if nombre == "GUIDE" else
+                 self.esquina if nombre in ("FOLLOW", "LOST", "APPROACH") else None)
+        for otro in (self.esquina, self.llegada):
+            if otro is not vigia:
+                otro.reiniciar()
         # La persona lleva el robot a la esquina: sin haberla visto nunca no se va a ninguna.
-        # En GUIDE se avisa el tag de llegada; el robot decide si le sirve.
-        if nombre not in ("FOLLOW", "LOST", "APPROACH", "GUIDE"):
-            self.esquina.reiniciar()
-        elif pose_cuadro is not None and self.presencia != self.NUNCA:
-            datos = self.esquina(t_ns, pose_cuadro, esquinas)
+        if vigia is not None and pose_cuadro is not None and self.presencia != self.NUNCA:
+            datos = vigia(t_ns, pose_cuadro, esquinas)
             if datos:
                 s.datos["ESQUINA_VISTA"] = datos
                 s.eventos.append("ESQUINA_VISTA")
         self._vigilar_detras(t_ns, nombre, trasera, s)
         pose = self.odom.ultima()
-        if self.esquina.posicion is not None and pose is not None:
-            s.esquina = polar(pose, self.esquina.posicion)[0]
+        if vigia is not None and vigia.posicion is not None and pose is not None:
+            s.esquina = polar(pose, vigia.posicion)[0]
 
     def _vigilar_detras(self, t_ns: int, nombre: str, trasera, s: Salida) -> None:
         p = self.config.esquina

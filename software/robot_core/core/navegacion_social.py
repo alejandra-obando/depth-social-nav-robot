@@ -26,7 +26,8 @@ Evasión VFH (paso 2). Se usa `core/vfh.py` con las celdas ocupadas en base_link
               `v_evasion`. Vuelve a PASS tras `t_libre_evasion` con el corredor libre de estáticas.
               Sin persona fresca no hay OVERRIDE.
   APPROACH    igual, con el corredor hacia la esquina; el cmd de VFH reemplaza al de la maniobra
-              heredada (no durante los 5 s de espera ni si hay un evento de llegada).
+              heredada (no durante los 5 s de espera, ni con un evento de llegada, ni a menos de
+              `sin_evasion_a` del tag).
   GUIDE       la ruta al revés es de `NavegacionEsquina._guiar` (core/maniobra.py). Si hay >=
               `min_celdas` celdas ESTATICAS en el corredor hacia el punto de la ruta que persigue
               (`_mira`), VFH hacia ese punto a `v_guia` de la maniobra (modo PASS) hasta `t_libre_evasion` con el
@@ -83,6 +84,8 @@ class ParamsNavegacion:
     fuera_ruta: float = 0.25            # [m] GUIDE más lejos de la ruta que esto: se saltan los puntos pasados
     mira_vfh: float = 1.0               # [m] GUIDE: VFH apunta a un punto de la ruta al menos así de lejos
     giro_adelante: float = 0.4          # [rad] más desviado que esto: solo gira
+    sin_evasion_a: float = 1.1          # [m] APPROACH: más cerca del tag no hay VFH (su soporte y la pared
+                                        # no son un obstáculo que rodear)
 
 
 class NavegacionSocial(NavegacionEsquina):
@@ -144,10 +147,11 @@ class NavegacionSocial(NavegacionEsquina):
             restante = None if objetivo is None else math.hypot(objetivo[0] - odom.x, objetivo[1] - odom.y) - g.d_persona_min
             cors = (self._cor,)
         else:
-            if salida.eventos or not self._espero:      # llegó o espera: la maniobra manda
+            objetivo = self._meta(estado)
+            pegado = objetivo is not None and math.dist((odom.x, odom.y), objetivo) <= g.sin_evasion_a
+            if salida.eventos or not self._espero or pegado:   # llegó, espera o ya está en el tag
                 self._evadiendo, self._t_sin_est = False, None
                 return salida
-            objetivo = self._meta(estado)
             restante = None if objetivo is None else math.hypot(objetivo[0] - odom.x, objetivo[1] - odom.y) - self.p.distancia
             cors = (self._corredor_hacia(odom, objetivo),)
         if objetivo is None:
