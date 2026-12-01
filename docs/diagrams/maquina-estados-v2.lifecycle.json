@@ -1,0 +1,333 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Máquina de estados del robot (robot_core/core/fsm.py)",
+    "subtitle": "Etiqueta de cada estado: quién manda (vx, ω). Flechas: evento o temporizador que cambia de estado.",
+    "output": "docs/maquina-estados-v2.html",
+    "quality_profile": "showcase",
+    "locale": "es",
+    "repository": {
+      "url": "https://github.com/alejandra-obando/depth-social-nav-robot.git",
+      "provider": "github",
+      "revision": "c51aa11edf58329b85579c8661296eb994feac96"
+    }
+  },
+  "mainPath": [
+    "follow",
+    "approach",
+    "signal",
+    "turn",
+    "wait",
+    "guide"
+  ],
+  "states": [
+    {
+      "id": "follow",
+      "type": "start",
+      "label": "FOLLOW",
+      "sublabel": "sigue",
+      "tag": "seguimiento",
+      "step": "01",
+      "sources": [
+        {
+          "path": "software/robot_core/core/fsm.py",
+          "line": 70,
+          "end_line": 76,
+          "label": "reglas de FOLLOW"
+        }
+      ]
+    },
+    {
+      "id": "approach",
+      "type": "active",
+      "label": "APPROACH",
+      "sublabel": "a la esquina",
+      "tag": "navegación",
+      "step": "02",
+      "sources": [
+        {
+          "path": "software/robot_core/core/maniobra.py",
+          "line": 83,
+          "end_line": 116,
+          "label": "maniobra de la esquina"
+        }
+      ]
+    },
+    {
+      "id": "signal",
+      "type": "waiting",
+      "label": "SIGNAL",
+      "sublabel": "quieto 3 s",
+      "tag": "FSM",
+      "step": "03"
+    },
+    {
+      "id": "turn",
+      "type": "active",
+      "label": "TURN_AROUND",
+      "sublabel": "gira 180°",
+      "tag": "navegación",
+      "step": "04"
+    },
+    {
+      "id": "wait",
+      "type": "waiting",
+      "label": "WAIT_PERSON",
+      "sublabel": "espera",
+      "tag": "navegación",
+      "step": "05"
+    },
+    {
+      "id": "guide",
+      "type": "active",
+      "label": "GUIDE",
+      "sublabel": "regresa",
+      "tag": "navegación",
+      "step": "06",
+      "sources": [
+        {
+          "path": "software/robot_core/core/maniobra.py",
+          "line": 117,
+          "end_line": 207,
+          "label": "_guiar"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "type": "success",
+      "label": "DONE",
+      "sublabel": "fin",
+      "tag": "FSM",
+      "step": "07"
+    },
+    {
+      "id": "lost",
+      "type": "waiting",
+      "label": "LOST",
+      "sublabel": "para y la busca",
+      "tag": "seguimiento",
+      "sources": [
+        {
+          "path": "software/robot_core/core/fsm.py",
+          "line": 77,
+          "end_line": 80,
+          "label": "reglas de LOST"
+        }
+      ]
+    },
+    {
+      "id": "bloqueado",
+      "type": "waiting",
+      "label": "BLOQUEADO_DINAMICO",
+      "sublabel": "STOP: algo se mueve",
+      "tag": "navegación",
+      "sources": [
+        {
+          "path": "software/robot_core/core/fsm.py",
+          "line": 89,
+          "end_line": 94,
+          "label": "reglas del bloqueo"
+        },
+        {
+          "path": "software/robot_core/core/navegacion_social.py",
+          "line": 91,
+          "end_line": 384,
+          "label": "detección del obstáculo"
+        }
+      ]
+    },
+    {
+      "id": "blocked",
+      "type": "neutral",
+      "label": "APPROACH_BLOCKED",
+      "sublabel": "stub, sin reglas",
+      "tag": "pendiente",
+      "sources": [
+        {
+          "path": "software/robot_core/core/fsm.py",
+          "line": 28,
+          "label": "STUBS"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "follow-approach",
+      "from": "follow",
+      "to": "approach",
+      "label": "esquina",
+      "variant": "emphasis"
+    },
+    {
+      "id": "approach-signal",
+      "from": "approach",
+      "to": "signal",
+      "label": "llegó",
+      "variant": "emphasis"
+    },
+    {
+      "id": "signal-turn",
+      "from": "signal",
+      "to": "turn",
+      "label": "3 s",
+      "variant": "emphasis"
+    },
+    {
+      "id": "turn-wait",
+      "from": "turn",
+      "to": "wait",
+      "label": "giró",
+      "variant": "emphasis"
+    },
+    {
+      "id": "wait-guide",
+      "from": "wait",
+      "to": "guide",
+      "label": "detrás",
+      "variant": "emphasis"
+    },
+    {
+      "id": "guide-done",
+      "from": "guide",
+      "to": "done",
+      "label": "inicio",
+      "variant": "emphasis"
+    },
+    {
+      "id": "guide-wait",
+      "from": "guide",
+      "to": "wait",
+      "label": "no detrás"
+    },
+    {
+      "id": "follow-lost",
+      "from": "follow",
+      "to": "lost",
+      "label": "perdida"
+    },
+    {
+      "id": "lost-follow",
+      "from": "lost",
+      "to": "follow",
+      "label": "vista"
+    },
+    {
+      "id": "lost-approach",
+      "from": "lost",
+      "to": "approach",
+      "label": "esquina"
+    },
+    {
+      "id": "follow-bloq",
+      "from": "follow",
+      "to": "bloqueado",
+      "label": "móvil",
+      "variant": "security"
+    },
+    {
+      "id": "approach-bloq",
+      "from": "approach",
+      "to": "bloqueado",
+      "label": "móvil",
+      "variant": "security"
+    },
+    {
+      "id": "guide-bloq",
+      "from": "guide",
+      "to": "bloqueado",
+      "label": "móvil",
+      "variant": "security"
+    },
+    {
+      "id": "bloq-follow",
+      "from": "bloqueado",
+      "to": "follow",
+      "label": "libre",
+      "variant": "dashed"
+    },
+    {
+      "id": "bloq-approach",
+      "from": "bloqueado",
+      "to": "approach",
+      "label": "libre",
+      "variant": "dashed"
+    },
+    {
+      "id": "bloq-guide",
+      "from": "bloqueado",
+      "to": "guide",
+      "label": "libre",
+      "variant": "dashed"
+    },
+    {
+      "id": "blocked-signal",
+      "from": "blocked",
+      "to": "signal",
+      "label": "llegó",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cómo funciona",
+      "items": [
+        "Navegación y seguimiento emiten eventos; solo la FSM cambia el estado",
+        "Un cambio de estado por tick (20 Hz); si llegan eventos de los dos, gana navegación",
+        "La FSM decide la voz (al entrar a un estado, por reglas y por temporizadores)",
+        "Cada estado elige la cámara: D415 en la fase 1, las dos en TURN_AROUND, C270 en la fase 2"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Eventos de cada flecha",
+      "items": [
+        "esquina: ESQUINA_VISTA (tag, PC) o ESQUINA_LIDAR · llegó: ESQUINA_ALCANZADA",
+        "giró: VUELTA_COMPLETA · detrás / no detrás: PERSONA_DETRAS / PERSONA_NO_DETRAS (C270)",
+        "inicio: INICIO_ALCANZADO · perdida / vista: PERSONA_PERDIDA / PERSONA_VISTA («Te encontré»)",
+        "móvil: OBSTACULO_DINAMICO · libre: OBSTACULO_LIBRE (vuelve al estado previo)"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Voz al entrar (suena en el PC)",
+      "items": [
+        "FOLLOW (primera vez): «Guíame» · LOST: «Te perdí, acércate por favor» cada 5 s",
+        "APPROACH: «Llegamos a la esquina. Hazte a un lado» · SIGNAL: «Fase uno completa…»",
+        "WAIT_PERSON: «Ponte detrás de mí» cada 6 s · GUIDE: «Sígueme» · DONE: «Llegamos»",
+        "BLOQUEADO_DINAMICO: «Permiso, por favor» al entrar y a los 4 s"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "BLOQUEADO_DINAMICO",
+      "items": [
+        "Entra desde FOLLOW, APPROACH o GUIDE con un obstáculo que se mueve en el corredor",
+        "Sale al estado previo con OBSTACULO_LIBRE: corredor libre 0,5 s, o a los 8 s (se marca estático y se rodea con VFH)",
+        "Red de seguridad: a los 10 s vuelve al estado previo de todos modos",
+        "Mientras está bloqueado ignora los eventos de seguimiento"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Fuera de la tabla: enlace caído",
+      "items": [
+        "Desde cualquier estado: sin CMD del PC en 300 ms el árbitro detiene el robot",
+        "A los 2 s: ENLACE_CAIDO, «Sin conexión» y la FSM se congela (no pasa a LOST)",
+        "Con ENLACE_OK sigue en el mismo estado"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Pendiente (navegación)",
+      "items": [
+        "APPROACH_BLOCKED: no tiene reglas de entrada; agregar filas en REGLAS y TEMPORIZADORES",
+        "Obstáculos pequeños con la profundidad de la D415 (hoy solo LiDAR)",
+        "Los obstáculos estáticos no cambian de estado: se rodean con VFH dentro del mismo estado"
+      ]
+    }
+  ]
+}
