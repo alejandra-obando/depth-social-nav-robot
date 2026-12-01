@@ -3,7 +3,7 @@
 # yaw + izquierda, pitch + arriba [rad]. POR MEDIR (valores tomados de social_nav.yaml, marcados MEASURE).
 camara_d415: {x: 0.163, y: 0.0, yaw: 0.0, pitch: 0.007}
 # Cámara trasera C270 (social_nav.yaml rear_camera): mira hacia atrás (yaw pi) e inclinada 0.82 rad hacia ARRIBA.
-camara_c270: {x: -0.147, y: 0.0, yaw: 3.14159, pitch: 0.82, escala: 1.0}   # escala: ver nota en esquina.detras
+camara_c270: {x: -0.147, y: 0.0, yaw: 3.14159, pitch: 0.82, escala: 1.6}   # calibracion/20261130_194216: 1.5 m -> 0.93, 2.0 -> 1.25 (x1.6)
 
 # GUIDE: persona detrás vista por la C270 (tag del pecho), en odom para navegación.
 guia:
