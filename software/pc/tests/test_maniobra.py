@@ -64,6 +64,13 @@ def test_de_dos_esquinas_fija_la_mas_cercana_y_no_cambia():
     assert avisos(v, 1.0, tags((3, "esquina_lejana", (0.6, 0.0))), t0=2 * S) == []
 
 
+def test_suelta_la_esquina_que_deja_de_ver_y_avisa_la_otra():
+    v = VigiaEsquina(ParamsEsquina(), CAM)
+    avisos(v, 1.0, tags((2, "esquina_inicio", (1.0, 0.5))))
+    a = avisos(v, 1.0, tags((3, "esquina_lejana", (1.2, 0.0))), t0=5 * S)
+    assert v.objetivo == 3 and a and {x["rol"] for x in a} == {"esquina_lejana"}
+
+
 def test_persona_detras_necesita_un_segundo_seguido():
     v = VigiaDetras(ParamsEsquina())
     assert not any(v(k * 40 * MS, [1.0]) for k in range(24))
@@ -76,7 +83,8 @@ def test_persona_detras_necesita_un_segundo_seguido():
 
 
 def test_la_config_trae_las_dos_esquinas():
-    assert cargar_config().esquina.roles == ("esquina_inicio", "esquina_lejana")
+    c = cargar_config()
+    assert c.esquina.roles == ("esquina_inicio", "esquina_lejana") and c.esquina.exigir_detras
 
 
 class Mundo:
@@ -91,6 +99,7 @@ class Mundo:
         self.atras = False
         self.voces, self.estados = [], []
         self.esquina = (2.6, 0.2)
+        self.llegada = None                     # tag 6 en la esquina de inicio
         self.tamano = cargar_roles()["esquina_lejana"].tamano
         self._seq = 0
         self._estado = None
@@ -98,9 +107,15 @@ class Mundo:
     def paso(self, dt=0.04):
         self.t += int(dt * S)
         self.n.recibir_odom(Pose(self.t, *map(float, self.pose)))
-        cam = CAM_C270 if self.n.estado.fsm.estado == Estado.WAIT_PERSON else CAM_D415
+        atras = self.n.estado.fsm.estado in (Estado.WAIT_PERSON, Estado.GUIDE)
+        if self.n.estado.fsm.estado == Estado.GUIDE and self._seq % 3 == 0:
+            atras = False                       # en el regreso llegan cuadros de las dos cámaras
+        cam = CAM_C270 if atras else CAM_D415
         if cam == CAM_D415:
-            img = dibujar(self.persona, self.pose, otros=[(3, self.tamano, self.esquina)])
+            otros = [(3, self.tamano, self.esquina)]
+            if self.llegada:
+                otros.append((6, cargar_roles()["esquina_inicio"].tamano, self.llegada))
+            img = dibujar(self.persona, self.pose, otros=otros)
         else:                                   # cámara trasera: el pecho, 1 m detrás
             img = dibujar(None, otros=[(1, 0.0755, (1.0, 0.0))] if self.atras else [])
         jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 50])[1].tobytes()
@@ -129,8 +144,10 @@ class Mundo:
         raise AssertionError(f"no llegó a {estado}: {self.estados} pose={self.pose}")
 
 
-def test_la_persona_lleva_el_robot_a_la_esquina_y_este_se_da_la_vuelta():
+@pytest.mark.parametrize("tag_inicio", [None, (-0.8, 0.1)])
+def test_el_parcial_completo_ida_a_la_esquina_y_regreso_al_inicio(tag_inicio):
     m = Mundo()
+    m.llegada = tag_inicio
     for _ in range(25):                         # la esquina a la vista, pero sin persona: quieto
         m.paso()
     assert m.estados == [Estado.FOLLOW] and np.all(m.pose == 0)
@@ -155,3 +172,25 @@ def test_la_persona_lleva_el_robot_a_la_esquina_y_este_se_da_la_vuelta():
     assert m.estados == [Estado.FOLLOW, Estado.APPROACH, Estado.SIGNAL, Estado.TURN_AROUND,
                          Estado.WAIT_PERSON, Estado.GUIDE]
     assert [v for v in m.voces if v != "lejos"] == ["guiame", "apartate", "esquina", "ponte_detras", "sigueme"]
+    # Fase 2: avanza un poco, la persona se queda atrás y el robot la espera.
+    for _ in range(round(3.0 / 0.04)):
+        m.paso()
+    m.atras = False
+    m.hasta(Estado.WAIT_PERSON, 4.0)
+    parado = m.pose.copy()
+    assert math.dist(parado[:2], (0.0, 0.0)) > 0.4
+    for _ in range(50):
+        m.paso()
+    assert np.allclose(m.pose, parado)
+    m.atras = True
+    m.hasta(Estado.GUIDE, 4.0)
+    m.hasta(Estado.DONE, 60.0)
+    if tag_inicio is None:                      # sin tag: donde arrancó, por odometría
+        assert math.dist(m.pose[:2], (0.0, 0.0)) <= 0.2
+    else:                                       # con tag: a 0.5 m de él y mirándolo
+        assert math.dist(m.pose[:2], tag_inicio) == pytest.approx(0.5, abs=0.06)
+        rumbo = math.atan2(tag_inicio[1] - m.pose[1], tag_inicio[0] - m.pose[0]) - m.pose[2]
+        assert abs(math.atan2(math.sin(rumbo), math.cos(rumbo))) < 0.2
+    for _ in range(25):
+        assert m.paso().cmd_final.vx == 0.0
+    assert m.voces[-1] == "llegamos"

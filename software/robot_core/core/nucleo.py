@@ -105,6 +105,7 @@ class Nucleo:
         dt = 0.0 if self._t_tick is None else min(max((t_ns - self._t_tick) / 1e9, 0.0), 0.2)
         self._t_tick = t_ns
         eventos, self._eventos = self._eventos, []
+        eventos = [e for e in eventos if self.navegacion.acepta(e, self.estado)]
         t_cmd = self._orden.t_ns if self._orden else None     # llegada del último CMD válido
         if not self._caido and t_cmd is not None and t_ns - t_cmd >= T_ENLACE_CAIDO_NS:
             self._caido = True

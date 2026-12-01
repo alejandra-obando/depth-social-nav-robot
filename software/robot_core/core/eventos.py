@@ -13,6 +13,7 @@ class Tipo(str, Enum):
     PERSONA_CERCA = "PERSONA_CERCA"
     ESQUINA_VISTA = "ESQUINA_VISTA"            # datos: {"rol", "x", "y"} en odom
     PERSONA_DETRAS = "PERSONA_DETRAS"          # la cámara trasera la ve detrás del robot
+    PERSONA_NO_DETRAS = "PERSONA_NO_DETRAS"    # GUIDE: la trasera lleva un rato sin verla cerca
     # Navegación (robot)
     OBSTACULO_DINAMICO = "OBSTACULO_DINAMICO"
     OBSTACULO_LIBRE = "OBSTACULO_LIBRE"
@@ -26,7 +27,8 @@ class Tipo(str, Enum):
 
 
 DE_SEGUIMIENTO = frozenset({Tipo.PERSONA_VISTA, Tipo.PERSONA_PERDIDA, Tipo.PERSONA_LEJOS,
-                            Tipo.PERSONA_CERCA, Tipo.ESQUINA_VISTA, Tipo.PERSONA_DETRAS})
+                            Tipo.PERSONA_CERCA, Tipo.ESQUINA_VISTA, Tipo.PERSONA_DETRAS,
+                            Tipo.PERSONA_NO_DETRAS})
 DE_NAVEGACION = frozenset({Tipo.OBSTACULO_DINAMICO, Tipo.OBSTACULO_LIBRE, Tipo.ESQUINA_LIDAR,
                            Tipo.ESQUINA_ALCANZADA, Tipo.INICIO_ALCANZADO, Tipo.VUELTA_COMPLETA})
 DE_ROBOT = frozenset({Tipo.ENLACE_CAIDO, Tipo.ENLACE_OK})

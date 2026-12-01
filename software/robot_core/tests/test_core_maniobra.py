@@ -3,10 +3,10 @@ import math
 
 import pytest
 
-from robot_core.core.estado import Estado, Pose
+from robot_core.core.estado import Estado, EstadoGlobal, InfoFsm, Pose
 from robot_core.core.eventos import Evento, Tipo
+from robot_core.core.maniobra import NavegacionEsquina
 from robot_core.core.nucleo import CmdSeguimiento, Nucleo
-from robot_core.voz import FRASES, normalizar
 
 DT = 0.05
 MS = 1_000_000
@@ -87,7 +87,7 @@ def test_va_a_la_esquina_avisa_gira_avanza_y_espera(esquina, rol, yaw):
     b.hasta(Estado.GUIDE, 1.0)
     for _ in range(round(3.0 / DT)):
         b.paso()
-    assert (b.x, b.y, b.yaw) == quieta                     # GUIDE aún no existe: quieto
+    assert (b.x, b.y, b.yaw) == quieta                     # sin ruta guardada (nunca hubo persona): quieto
     assert b.voces == ["apartate", "esquina", "ponte_detras", "ponte_detras", "sigueme"]
     v = [h[1] for h in b.historia]
     w = [abs(h[2]) for h in b.historia]
@@ -118,16 +118,25 @@ def test_corte_del_enlace_para_la_maniobra_y_la_retoma():
     assert "sin_conexion" in b.voces
 
 
-def test_sube_el_volumen_de_las_frases_y_guarda_la_original(tmp_path):
-    import array
-    import wave
-    ruta = tmp_path / FRASES["sigueme"][0]
-    with wave.open(str(ruta), "wb") as f:
-        f.setparams((1, 2, 22050, 0, "NONE", ""))
-        f.writeframes(array.array("h", [0, 8000, -16000]).tobytes())
-    original = ruta.read_bytes()
-    assert normalizar(tmp_path) == [ruta]
-    with wave.open(str(ruta), "rb") as f:
-        assert list(array.array("h", f.readframes(3))) == [0, 16000, -32000]
-    assert (tmp_path / "originales" / ruta.name).read_bytes() == original
-    assert normalizar(tmp_path) == []
+def test_la_ruta_borra_los_rodeos():
+    nav = NavegacionEsquina()
+    ida = [(0.1 * k, 0.0) for k in range(21)]
+    rodeo = [(2.0, 0.1 * k) for k in range(1, 9)] + [(2.0 - 0.1 * k, 0.8) for k in range(1, 9)]
+    cierre = [(1.2, 0.8 - 0.1 * k) for k in range(1, 9)]       # vuelve a (1.2, 0)
+    sigue = [(1.2, -0.1 * k) for k in range(1, 9)]
+    for x, y in ida + rodeo + cierre + sigue:
+        nav._recordar(Pose(0, x, y, 0.0))
+    assert nav.ruta[0] == (0.0, 0.0) and nav.ruta[-1] == pytest.approx((1.2, -0.8), abs=0.2)
+    assert max(x for x, _ in nav.ruta) < 1.5 and max(y for _, y in nav.ruta) <= 0.0
+
+
+def test_el_tag_de_llegada_no_termina_la_fase_1():
+    nav = NavegacionEsquina()
+    nav.ruta = [(0.0, 0.0)]
+    cerca = Evento(Tipo.ESQUINA_VISTA, {"rol": "esquina_inicio", "x": -0.8, "y": 0.0})
+    lejos = Evento(Tipo.ESQUINA_VISTA, {"rol": "esquina_lejana", "x": 5.0, "y": 1.0})
+    for estado in (Estado.FOLLOW, Estado.LOST):
+        g = EstadoGlobal(fsm=InfoFsm(estado))
+        assert not nav.acepta(cerca, g) and nav.acepta(lejos, g)
+    assert nav.acepta(cerca, EstadoGlobal(fsm=InfoFsm(Estado.GUIDE)))
+

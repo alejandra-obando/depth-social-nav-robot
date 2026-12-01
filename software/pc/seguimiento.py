@@ -12,8 +12,8 @@ no concuerda con lo que ve (p. ej. tras un corte de red), repite el evento.
 Sin haber visto nunca a la persona el cmd es (0, 0): el robot no se mueve ni la busca.
 
 Además avisa de lo que ven las cámaras para la maniobra de la esquina (la mueve el robot, no el PC):
-ESQUINA_VISTA cuando un tag de esquina está cerca y PERSONA_DETRAS cuando, al final, la cámara
-trasera ve a la persona detrás.
+ESQUINA_VISTA cuando un tag de esquina está cerca, PERSONA_DETRAS cuando, al final, la cámara
+trasera ve a la persona detrás, y PERSONA_NO_DETRAS si en el regreso la deja de ver cerca.
 """
 from __future__ import annotations
 
@@ -71,6 +71,9 @@ class ParamsEsquina:
     activar: float = 1.8         # [m] desde base_link: más cerca que esto, ESQUINA_VISTA
     detras: float = 1.8          # [m] a la cámara trasera: la persona ya está detrás
     t_detras: float = 1.0        # [s] seguidos viéndola
+    t_sin_detras: float = 2.0    # [s] en GUIDE sin verla cerca -> PERSONA_NO_DETRAS
+    exigir_detras: bool = True   # False (emergencia, si falla la trasera): guía sin mirar atrás
+    t_sin_mirar: float = 5.0     # [s] de espera antes de arrancar cuando no se mira atrás
 
 
 @dataclass(frozen=True)
@@ -202,7 +205,8 @@ class Busqueda:
 
 class VigiaEsquina:
     """Confirma tags de esquina (3 cuadros coherentes), fija el primero que esté cerca (el más cercano
-    si hay varios) y avisa su posición en odom mientras lo vea."""
+    si hay varios) y avisa su posición en odom mientras lo vea. Si lleva 3 s sin verlo lo suelta: el
+    robot puede haberlo ignorado (es el de llegada) y hay que poder avisar el de la otra esquina."""
 
     def __init__(self, p: ParamsEsquina, camara: MontajeCamara):
         self.p, self.camara = p, camara
@@ -228,6 +232,8 @@ class VigiaEsquina:
                 pos = previa + 0.3 * (pos - previa)
             self._vistos[i] = (n + 1, t_ns, pos, rol)
             ahora.append(i)
+        if self.objetivo is not None and t_ns - self._vistos[self.objetivo][1] > 3_000_000_000:
+            self.objetivo = self.posicion = None
         if self.objetivo is None:
             cerca = [(polar(pose, self._vistos[i][2])[0], i) for i in ahora if self._vistos[i][0] >= 3]
             if cerca and min(cerca)[0] <= self.p.activar:
@@ -254,9 +260,12 @@ class VigiaDetras:
         self._desde: int | None = None
         self._ultimo = 0
 
+    def cerca(self, distancias) -> bool:
+        return any(d <= self.p.detras for d in distancias)
+
     def __call__(self, t_ns: int, distancias) -> bool:
         """`distancias`: [m] a cada tag del pecho visto en este cuadro trasero."""
-        if not any(d <= self.p.detras for d in distancias):
+        if not self.cerca(distancias):
             return False
         if self._desde is None or t_ns - self._ultimo > 300_000_000:
             self._desde = t_ns
@@ -296,6 +305,8 @@ class Seguidor:
         self.fusion.reiniciar()
         self.esquina.reiniciar()
         self.detras.reiniciar()
+        self._t_espera: int | None = None      # entrada a WAIT_PERSON
+        self._t_atras: int | None = None       # última vez que iba detrás en GUIDE
 
     # ------------------------------------------------------------------
     def procesar(self, t_ns: int, medida: dict[int, tuple[float, float]] | None, estado: dict | None,
@@ -407,20 +418,41 @@ class Seguidor:
         if nombre is None:
             return
         # La persona lleva el robot a la esquina: sin haberla visto nunca no se va a ninguna.
-        if nombre not in ("FOLLOW", "LOST", "APPROACH"):
+        # En GUIDE se avisa el tag de llegada; el robot decide si le sirve.
+        if nombre not in ("FOLLOW", "LOST", "APPROACH", "GUIDE"):
             self.esquina.reiniciar()
         elif pose_cuadro is not None and self.presencia != self.NUNCA:
             datos = self.esquina(t_ns, pose_cuadro, esquinas)
             if datos:
                 s.datos["ESQUINA_VISTA"] = datos
                 s.eventos.append("ESQUINA_VISTA")
-        if nombre != "WAIT_PERSON":
-            self.detras.reiniciar()
-        elif trasera is not None and self.detras(t_ns, trasera):
-            self._emitir("PERSONA_DETRAS", t_ns, s)
+        self._vigilar_detras(t_ns, nombre, trasera, s)
         pose = self.odom.ultima()
         if self.esquina.posicion is not None and pose is not None:
             s.esquina = polar(pose, self.esquina.posicion)[0]
+
+    def _vigilar_detras(self, t_ns: int, nombre: str, trasera, s: Salida) -> None:
+        p = self.config.esquina
+        if nombre != "WAIT_PERSON":
+            self.detras.reiniciar()
+            self._t_espera = None
+        if nombre != "GUIDE":
+            self._t_atras = None
+        if nombre == "WAIT_PERSON":
+            if self._t_espera is None:
+                self._t_espera = t_ns
+            if p.exigir_detras:
+                lista = trasera is not None and self.detras(t_ns, trasera)
+            else:
+                lista = t_ns - self._t_espera >= p.t_sin_mirar * 1e9
+            if lista:
+                self._emitir("PERSONA_DETRAS", t_ns, s)
+        elif nombre == "GUIDE" and p.exigir_detras:
+            # Se mira en todos los cuadros: si la trasera deja de llegar, también se la espera.
+            if self._t_atras is None or (trasera is not None and self.detras.cerca(trasera)):
+                self._t_atras = t_ns
+            elif t_ns - self._t_atras >= p.t_sin_detras * 1e9:
+                self._emitir("PERSONA_NO_DETRAS", t_ns, s)
 
     def _vigilar_distancia(self, t_ns: int, dt: float, nombre: str | None, visto: bool, s: Salida) -> None:
         """PERSONA_LEJOS: más de 1.2 m y creciendo (o más de 1.5 m). PERSONA_CERCA al volver."""

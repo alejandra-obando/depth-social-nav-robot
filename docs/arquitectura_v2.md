@@ -298,7 +298,8 @@ estados de navegación son **stubs**: sus transiciones se añaden en las tablas 
 | SIGNAL | quieto 3 s | "Fase uno completa…" | tiempo |
 | TURN_AROUND | gira 180° a la izquierda y avanza 0.5 m (odometría) | | `VUELTA_COMPLETA` |
 | WAIT_PERSON | quieto, cámara trasera | "Ponte detrás de mí" cada 6 s | `PERSONA_DETRAS` |
-| GUIDE | quieto (**sin implementar**) | "Sígueme" | |
+| GUIDE | recorre al revés la ruta de la fase 1 (odometría, sin bucles) a 0.15 m/s; a menos de 1 m del inicio sube la D415 y, si ve el tag de llegada, termina a 0.5 m de él | "Sígueme" | `INICIO_ALCANZADO`; `PERSONA_NO_DETRAS` (2 s sin verla) → WAIT_PERSON |
+| DONE | quieto | "Llegamos" | |
 
 Hasta 0.12 m/s y 0.5 rad/s. No esquiva: solo la protege `freno_lidar`.
 
@@ -351,12 +352,9 @@ captura→`CMD` mediana 29 ms (p95 40 ms), cmd `(0, 0)`, `cmd_vel` sin publicado
 
 Avisos abiertos:
 
-1. **Alimentación del altavoz.** La única vez que sonó una frase en la Pi ("Sin conexión",
-   18:54:52.895), 45 ms después el kernel marcó sobrecorriente USB: se cayeron D415, motores y LiDAR
-   y `wallens` se reinició solo. La misma desconexión sin audio no produjo nada. Es un solo
-   evento: revisar de dónde se alimenta el altavoz antes de usar la voz (probable: un puerto USB de
-   la Pi, que comparte 1.2 A entre todo). Mientras tanto, `v2.sh start --sin-voz`.
-   Sebastián reporta la voz resuelta (2026-11-30, 19:05). Si vuelve a caer el USB, usar `--sin-voz`.
+1. **Altavoz: el robot ya no reproduce audio.** Cada frase en la Pi podía provocar sobrecorriente
+   USB y tumbar cámaras, LiDAR y base (18:54 y 20:02 del 2026-11-30; la segunda en ensayo, con las
+   ruedas quietas). Las frases viajan en el STATE y suenan en el PC (`pc/voz_pc.py`).
 2. Tras esa caída USB, en el minuto siguiente `cam_streamer` reabrió la C270 pero no hubo señal de
    que recuperara la D415. Reiniciar con `v2.sh start`.
 3. El driver instalado en la Pi tiene `max_linear: 0.21`, no 0.19 (§2). `robot_core` y el PC saturan a 0.19.
@@ -367,9 +365,6 @@ por el lado contrario porque la estimación saltaba entre los tags de las dos pi
 37 s). Corregido con la fusión de piernas y la búsqueda dirigida (§8): repitiendo la grabación elige
 el lado correcto y el ruido de posición baja de 8.7 a 2.2 cm (p95). Probado después en el robot
 (`e4_1130_191911`): Sebastián da el seguimiento por validado.
-
-Voz al máximo: `v2.sh start` pone el altavoz al 100 % y `robot_core.voz` sube las frases flojas a todo
-el rango (originales en `~/.config/social_nav/voice/originales/`). Más volumen es más consumo (aviso 1).
 
 ## 12. Matriz de validación
 

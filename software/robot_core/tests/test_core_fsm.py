@@ -151,6 +151,15 @@ def test_enlace_caido_repetido_habla_una_vez_y_ok_junto_a_eventos():
 def test_tablas_completas_y_stubs_declarados():
     assert set(AUTORIDAD) == set(CAMARA) == set(Estado)
     assert set(Estado) - STUBS == {Estado.FOLLOW, Estado.LOST, Estado.APPROACH, Estado.SIGNAL,
-                                   Estado.TURN_AROUND, Estado.WAIT_PERSON}
+                                   Estado.TURN_AROUND, Estado.WAIT_PERSON, Estado.GUIDE, Estado.DONE}
     assert CAMARA[Estado.FOLLOW] == CAMARA[Estado.LOST] == (1, 25, 25)
     assert CAMARA[Estado.GUIDE] == (3, 3, 25)
+
+
+def test_fase_2_espera_a_la_persona_y_termina_en_el_inicio():
+    f = FSM(Estado.GUIDE)
+    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == ["ponte_detras"] and f.estado == Estado.WAIT_PERSON
+    assert f.paso(DT, ev(Tipo.PERSONA_DETRAS)) == ["sigueme"] and f.estado == Estado.GUIDE
+    assert f.paso(DT, ev(Tipo.INICIO_ALCANZADO)) == ["llegamos"] and f.estado == Estado.DONE
+    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == [] and f.estado == Estado.DONE
+

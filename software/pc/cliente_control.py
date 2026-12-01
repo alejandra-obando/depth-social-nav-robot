@@ -16,8 +16,10 @@ SILENCIO_S = 1.5       # sin STATE (llegan a 20 Hz) se reconecta
 
 
 class ClienteControl:
-    def __init__(self, ip: str, puerto: int = p.PUERTO_CONTROL, grabar: str | None = None):
+    def __init__(self, ip: str, puerto: int = p.PUERTO_CONTROL, grabar: str | None = None,
+                 al_estado=None):
         self.ip, self.puerto = ip, puerto
+        self._al_estado = al_estado            # se llama con cada STATE, aunque no llegue video
         self._lock = threading.Lock()
         self._envio = threading.Lock()
         self._sock: socket.socket | None = None
@@ -97,6 +99,8 @@ class ClienteControl:
                         self._estado, self._t_estado = e, time.monotonic()
                         self._odom.extend(e["odom"])
                         del self._odom[:-400]
+                    if self._al_estado:
+                        self._al_estado(e)
                     if self._grab:
                         self._grab.write(json.dumps({"t_recv_ns": time.monotonic_ns(), "estado": e}) + "\n")
             except (OSError, ConnectionError, p.ProtocoloError):

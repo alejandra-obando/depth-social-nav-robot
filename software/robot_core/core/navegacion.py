@@ -51,6 +51,12 @@ class SalidaNavegacion:
 
 
 class Navegacion:
+    afinando = False      # en GUIDE: pide la cámara delantera a más fps para buscar el tag de llegada
+
+    def acepta(self, evento: Evento, estado: EstadoGlobal) -> bool:
+        """False para ignorar un evento de seguimiento (el núcleo no lo anota ni lo pasa a la FSM)."""
+        return True
+
     def tick(self, scan: Barrido | None, obstaculos_profundidad: Profundidad | None,
              odom: Pose | None, estado: EstadoGlobal) -> SalidaNavegacion:
         raise NotImplementedError

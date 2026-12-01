@@ -4,15 +4,15 @@
 #   software/scripts/probar.sh ensayo [name]     dry run: the wheels never move
 #   software/scripts/probar.sh real [name]       THE ROBOT MOVES when it sees the tag
 #   software/scripts/probar.sh repetir [folder]  replays the last (or given) recording, no robot
-#   add --sin-voz at the end to mute the robot
+#   The phrases sound on this PC (the robot never plays sound).  Add --sin-voz to mute them.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 PC=$(cd "$HERE/../pc" && pwd)
 PY="$PC/.venv/bin/python"
 MODE=${1:-}; shift || true
-VOZ=(); ARG=
+VOZ=(--voz); ARG=
 for a in "$@"; do
-  if [ "$a" = --sin-voz ]; then VOZ=(--sin-voz); else ARG=$a; fi
+  if [ "$a" = --sin-voz ]; then VOZ=(); else ARG=$a; fi
 done
 
 case "$MODE" in
@@ -30,5 +30,10 @@ export WALLENS_IP=${WALLENS_IP:-$("$HERE/pi-ip.sh")}
 DIR="$PC/grabaciones/${ARG:-$MODE}_$(date +%m%d_%H%M%S)"
 stop() { trap '' INT TERM; echo; "$HERE/v2.sh" stop; echo "recording: $DIR"; }
 trap stop EXIT
-"$HERE/v2.sh" start ${DRY[@]+"${DRY[@]}"} ${VOZ[@]+"${VOZ[@]}"}
-"$PY" -u "$PC/seguir.py" "$WALLENS_IP" --ver --grabar "$DIR" 2> >(grep --line-buffered -v "new minima" >&2)
+if [ ${#VOZ[@]} -gt 0 ] && [ ! -f "$PC/voz/start.wav" ]; then
+  echo "copying the voice phrases from the Pi to $PC/voz"
+  mkdir -p "$PC/voz"
+  scp -q "wallens@$WALLENS_IP:.config/social_nav/voice/*.wav" "$PC/voz/"
+fi
+"$HERE/v2.sh" start ${DRY[@]+"${DRY[@]}"}
+"$PY" -u "$PC/seguir.py" "$WALLENS_IP" --ver ${VOZ[@]+"${VOZ[@]}"} --grabar "$DIR" 2> >(grep --line-buffered -v "new minima" >&2)

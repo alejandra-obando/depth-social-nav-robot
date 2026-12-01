@@ -1,9 +1,9 @@
 """FSM por eventos con tabla de reglas (docs/arquitectura_v2.md §6).
 
-Completos: FOLLOW, LOST, la maniobra de la esquina (APPROACH, SIGNAL, TURN_AROUND, WAIT_PERSON hasta
-tener a la persona detrás) y el congelado por ENLACE_CAIDO.
-El resto de estados son STUBS declarados: tienen autoridad y cámara pero no comportamiento (en GUIDE
-el robot queda quieto). Quien los implemente añade filas a REGLAS y TEMPORIZADORES.
+Completos: la fase 1 (FOLLOW, LOST, APPROACH, SIGNAL), la vuelta (TURN_AROUND, WAIT_PERSON), la
+fase 2 sin evasión (GUIDE, DONE) y el congelado por ENLACE_CAIDO.
+Los demás estados son STUBS declarados: tienen autoridad y cámara pero no comportamiento. Quien los
+implemente añade filas a REGLAS y TEMPORIZADORES.
 
 Reglas de un tick:
   1. ENLACE_CAIDO congela: no avanza el tiempo, no hay temporizadores y se ignoran los demás
@@ -24,7 +24,7 @@ T_BUSQUEDA = 1.5     # [s] en LOST antes de detenerse, hablar y barrer (§8)
 T_REPETIR = 5.0      # [s] entre frases repetidas
 T_SENAL = 3.0        # [s] que dura SIGNAL
 
-STUBS = frozenset({Estado.APPROACH_BLOCKED, Estado.GUIDE, Estado.DONE, Estado.BLOQUEADO_DINAMICO})
+STUBS = frozenset({Estado.APPROACH_BLOCKED, Estado.BLOQUEADO_DINAMICO})
 
 # Cámaras por estado (§4): (máscara, fps D415, fps C270). bit0 = D415, bit1 = C270.
 _D415 = (1, 25, 25)
@@ -36,6 +36,8 @@ CAMARA = {
     Estado.TURN_AROUND: _AMBAS,
     Estado.GUIDE: _C270, Estado.WAIT_PERSON: _C270, Estado.DONE: _C270,
 }
+# GUIDE cerca del inicio (navegacion.afinando): la D415 sube para ver el tag de llegada.
+CAMARA_AJUSTE = _AMBAS
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,9 @@ REGLAS = (
     Regla(Estado.APPROACH_BLOCKED, Tipo.ESQUINA_ALCANZADA, Estado.SIGNAL),
     Regla(Estado.TURN_AROUND, Tipo.VUELTA_COMPLETA, Estado.WAIT_PERSON),
     Regla(Estado.WAIT_PERSON, Tipo.PERSONA_DETRAS, Estado.GUIDE),
+    # Fase 2: si la persona deja de ir detrás, se la espera.
+    Regla(Estado.GUIDE, Tipo.INICIO_ALCANZADO, Estado.DONE),
+    Regla(Estado.GUIDE, Tipo.PERSONA_NO_DETRAS, Estado.WAIT_PERSON),
 )
 
 TEMPORIZADORES = (
@@ -85,7 +90,8 @@ TEMPORIZADORES = (
 )
 
 VOZ_AL_ENTRAR = {Estado.APPROACH: "apartate", Estado.SIGNAL: "esquina",
-                 Estado.WAIT_PERSON: "ponte_detras", Estado.GUIDE: "sigueme"}
+                 Estado.WAIT_PERSON: "ponte_detras", Estado.GUIDE: "sigueme",
+                 Estado.DONE: "llegamos"}
 VOZ_SIN_ENLACE = "sin_conexion"
 
 
