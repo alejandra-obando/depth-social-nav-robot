@@ -3,8 +3,9 @@
 PARA ALEJANDRA Y MARÍA ALEJANDRA: reemplacen lo que devuelve `crear_navegacion()` por su clase
 (puede vivir en otro archivo de core/). Con eso basta: el núcleo ya llama a `tick` a 20 Hz,
 aplica el modo en el árbitro y entrega los eventos a la FSM.
-Hoy devuelve `NavegacionEsquina` (core/maniobra.py: llegar a la esquina y darse la vuelta). Para
-añadir evasión o GUIDE, hereden de ella o delénle esos estados.
+Hoy devuelve `NavegacionSocial` (core/navegacion_social.py: grilla LiDAR y bloqueo dinámico), que
+hereda `NavegacionEsquina` (core/maniobra.py: llegar a la esquina y darse la vuelta). Evasión y
+GUIDE se añaden en esa clase.
 
   - `scan`: `Barrido` más reciente del LD19 (marco base_laser: x 0.089 m, yaw -90°) o None.
   - `obstaculos_profundidad`: `Profundidad` más reciente de la D415 (Z16 crudo) o None.
@@ -57,5 +58,5 @@ class Navegacion:
 
 
 def crear_navegacion() -> Navegacion:
-    from .maniobra import NavegacionEsquina     # aquí: maniobra importa de este módulo
-    return NavegacionEsquina()
+    from .navegacion_social import NavegacionSocial     # aquí: importa de este módulo
+    return NavegacionSocial()

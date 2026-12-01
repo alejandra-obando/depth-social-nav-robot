@@ -151,6 +151,44 @@ def test_enlace_caido_repetido_habla_una_vez_y_ok_junto_a_eventos():
 def test_tablas_completas_y_stubs_declarados():
     assert set(AUTORIDAD) == set(CAMARA) == set(Estado)
     assert set(Estado) - STUBS == {Estado.FOLLOW, Estado.LOST, Estado.APPROACH, Estado.SIGNAL,
-                                   Estado.TURN_AROUND, Estado.WAIT_PERSON}
+                                   Estado.TURN_AROUND, Estado.WAIT_PERSON, Estado.BLOQUEADO_DINAMICO}
     assert CAMARA[Estado.FOLLOW] == CAMARA[Estado.LOST] == (1, 25, 25)
     assert CAMARA[Estado.GUIDE] == (3, 3, 25)
+
+
+# --- BLOQUEADO_DINAMICO ---------------------------------------------------------------------------
+@pytest.mark.parametrize("origen", [Estado.FOLLOW, Estado.APPROACH, Estado.GUIDE])
+def test_obstaculo_dinamico_bloquea_y_libre_vuelve_al_previo_sin_voz(origen):
+    f = FSM(origen)
+    assert f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO)) == ["permiso"]
+    assert f.estado == Estado.BLOQUEADO_DINAMICO and f.previo == origen
+    assert f.paso(DT, [Evento(Tipo.OBSTACULO_LIBRE, {"motivo": "libre"})]) == []
+    assert f.estado == origen
+
+
+def test_bloqueado_ignora_eventos_de_seguimiento():
+    f = FSM()
+    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
+    f.paso(DT, ev(Tipo.PERSONA_PERDIDA, Tipo.ESQUINA_VISTA))
+    assert f.estado == Estado.BLOQUEADO_DINAMICO
+
+
+def test_permiso_se_repite_una_sola_vez_a_los_4_s():
+    f = FSM()
+    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
+    assert correr(f, 6.0) == [(4.0, "permiso")]      # la entrada ya dijo "permiso" una vez
+
+
+def test_bloqueado_vuelve_solo_a_los_10_s():
+    f = FSM(Estado.APPROACH)
+    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
+    correr(f, 9.8)
+    assert f.estado == Estado.BLOQUEADO_DINAMICO
+    correr(f, 0.4)
+    assert f.estado == Estado.APPROACH
+
+
+def test_bloqueado_dinamico_con_autoridad_de_navegacion_y_camara_d415():
+    from robot_core.core.estado import Autoridad
+    assert AUTORIDAD[Estado.BLOQUEADO_DINAMICO] == Autoridad.NAVEGACION
+    assert CAMARA[Estado.BLOQUEADO_DINAMICO] == CAMARA[Estado.FOLLOW]

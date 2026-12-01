@@ -302,6 +302,15 @@ estados de navegación son **stubs**: sus transiciones se añaden en las tablas 
 
 Hasta 0.12 m/s y 0.5 rad/s. No esquiva: solo la protege `freno_lidar`.
 
+### Grilla y bloqueo dinámico (implementado, `core/navegacion_social.py`)
+
+Grilla LiDAR de 0.10 m en una ventana de 4×4 m; celdas estáticas (≥ 1 s ocupadas fuera del corredor)
+y dinámicas (aparecen donde se habían visto libres). En FOLLOW, APPROACH y GUIDE, ≥ 2 celdas dinámicas
+en el corredor frontal (0.6 m × 0.466 m; en FOLLOW apunta a la persona) emiten `OBSTACULO_DINAMICO` y
+STOP → `BLOQUEADO_DINAMICO` ("Permiso, por favor" al entrar y a los 4 s). Sale con `OBSTACULO_LIBRE`
+tras 0.5 s de corredor libre, o a los 8 s (`motivo: estatico`, las celdas pasan a estáticas); la FSM
+vuelve al estado previo y, por seguridad, a los 10 s. Los eventos de seguimiento se ignoran mientras tanto.
+
 Responsabilidades pendientes:
 - **Evasión durante FOLLOW**: si hay un obstáculo en el corredor, se pasa a `OVERRIDE` con VFH
   apuntando a `estado.persona`. Al despejar, vuelve a `PASS`.

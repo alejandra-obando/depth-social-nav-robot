@@ -32,6 +32,7 @@ FRASES = {
     "apartate": ("aside.wav", "Llegamos a la esquina. Hazte a un lado, por favor"),
     "ponte_detras": ("ponte_detras.wav", "Ponte detrás de mí, por favor"),
     "sigueme": ("guide.wav", "Sígueme"),
+    "permiso": ("permiso.wav", "Permiso, por favor"),
 }
 PICO = 32000          # muestra máxima (16 bits) a la que se suben las frases flojas
 

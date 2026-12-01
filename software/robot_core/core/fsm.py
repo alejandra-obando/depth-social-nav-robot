@@ -1,6 +1,7 @@
 """FSM por eventos con tabla de reglas (docs/arquitectura_v2.md §6).
 
-Completos: FOLLOW, LOST, la maniobra de la esquina (APPROACH, SIGNAL, TURN_AROUND, WAIT_PERSON hasta
+Completos: FOLLOW, LOST, BLOQUEADO_DINAMICO (espera a que se despeje el corredor y vuelve al estado
+previo; mientras tanto ignora los eventos de seguimiento), la maniobra de la esquina (APPROACH, SIGNAL, TURN_AROUND, WAIT_PERSON hasta
 tener a la persona detrás) y el congelado por ENLACE_CAIDO.
 El resto de estados son STUBS declarados: tienen autoridad y cámara pero no comportamiento (en GUIDE
 el robot queda quieto). Quien los implemente añade filas a REGLAS y TEMPORIZADORES.
@@ -24,7 +25,12 @@ T_BUSQUEDA = 1.5     # [s] en LOST antes de detenerse, hablar y barrer (§8)
 T_REPETIR = 5.0      # [s] entre frases repetidas
 T_SENAL = 3.0        # [s] que dura SIGNAL
 
-STUBS = frozenset({Estado.APPROACH_BLOCKED, Estado.GUIDE, Estado.DONE, Estado.BLOQUEADO_DINAMICO})
+STUBS = frozenset({Estado.APPROACH_BLOCKED, Estado.GUIDE, Estado.DONE})
+
+# Destino especial de una regla o temporizador: regresar al estado desde el que se vino (`previo`).
+VOLVER = "VOLVER"
+T_PERMISO = 4.0      # [s] en BLOQUEADO_DINAMICO antes de repetir "permiso" (una sola vez)
+T_BLOQUEO_MAX = 10.0  # [s] red de seguridad: navegación debería salir a los 8 s con OBSTACULO_LIBRE
 
 # Cámaras por estado (§4): (máscara, fps D415, fps C270). bit0 = D415, bit1 = C270.
 _D415 = (1, 25, 25)
@@ -42,7 +48,7 @@ CAMARA = {
 class Regla:
     origen: Estado
     evento: Tipo
-    destino: Estado | None = None     # None: no cambia de estado, solo la voz
+    destino: Estado | str | None = None     # VOLVER: al estado previo; None: no cambia de estado, solo la voz
     voz: str | None = None
     si: Callable[[Evento], bool] | None = None
     pausa_voz: float = 0.0            # [s] mínimos antes de repetir la voz de esta regla
@@ -55,7 +61,7 @@ class Temporizador:
     tras: float                       # [s] desde la entrada al estado
     cada: float | None = None         # None: una sola vez
     voz: str | None = None
-    destino: Estado | None = None
+    destino: Estado | str | None = None
 
 
 REGLAS = (
@@ -75,6 +81,12 @@ REGLAS = (
     Regla(Estado.APPROACH_BLOCKED, Tipo.ESQUINA_ALCANZADA, Estado.SIGNAL),
     Regla(Estado.TURN_AROUND, Tipo.VUELTA_COMPLETA, Estado.WAIT_PERSON),
     Regla(Estado.WAIT_PERSON, Tipo.PERSONA_DETRAS, Estado.GUIDE),
+    # Bloqueo por objeto dinámico (core/navegacion_social.py). Sin reglas de seguimiento en
+    # BLOQUEADO_DINAMICO: PERSONA_PERDIDA & co. se ignoran; si la persona se perdió durante el bloqueo, el PC debe reemitir al volver.
+    Regla(Estado.FOLLOW, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
+    Regla(Estado.APPROACH, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
+    Regla(Estado.GUIDE, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
+    Regla(Estado.BLOQUEADO_DINAMICO, Tipo.OBSTACULO_LIBRE, VOLVER),
 )
 
 TEMPORIZADORES = (
@@ -82,10 +94,13 @@ TEMPORIZADORES = (
     Temporizador(Estado.APPROACH, 22.0, cada=10.0, voz="apartate"),    # tarda demasiado: algo estorba
     Temporizador(Estado.SIGNAL, T_SENAL, destino=Estado.TURN_AROUND),
     Temporizador(Estado.WAIT_PERSON, 6.0, cada=6.0, voz="ponte_detras"),
+    Temporizador(Estado.BLOQUEADO_DINAMICO, T_PERMISO, voz="permiso"),          # cada=None: una vez
+    Temporizador(Estado.BLOQUEADO_DINAMICO, T_BLOQUEO_MAX, destino=VOLVER),
 )
 
 VOZ_AL_ENTRAR = {Estado.APPROACH: "apartate", Estado.SIGNAL: "esquina",
-                 Estado.WAIT_PERSON: "ponte_detras", Estado.GUIDE: "sigueme"}
+                 Estado.WAIT_PERSON: "ponte_detras", Estado.GUIDE: "sigueme",
+                 Estado.BLOQUEADO_DINAMICO: "permiso"}
 VOZ_SIN_ENLACE = "sin_conexion"
 
 
@@ -163,9 +178,12 @@ class FSM:
                 self._ir(t.destino, voces)
                 return
 
-    def _ir(self, nuevo: Estado, voces: list[str]) -> None:
+    def _ir(self, nuevo: Estado | str, voces: list[str]) -> None:
+        volver = nuevo is VOLVER
+        if volver:                            # sin voz de entrada: el robot ya la dijo antes del bloqueo
+            nuevo = self.previo or Estado.FOLLOW
         self.previo, self.estado = self.estado, nuevo
         self.t_en_estado = 0.0
         self._disparos.clear()
-        if nuevo in VOZ_AL_ENTRAR:
+        if not volver and nuevo in VOZ_AL_ENTRAR:
             voces.append(VOZ_AL_ENTRAR[nuevo])
