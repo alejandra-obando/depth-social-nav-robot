@@ -2,7 +2,7 @@
 import math
 from dataclasses import replace
 
-from robot_core.core.estado import Estado, EstadoGlobal, InfoFsm, Modo, Persona, Pose
+from robot_core.core.estado import Esquinas, Estado, EstadoGlobal, InfoFsm, Modo, Persona, Pose
 from robot_core.core.eventos import Tipo
 from robot_core.core.fsm import FSM
 from robot_core.core.navegacion import Barrido, crear_navegacion
@@ -43,13 +43,14 @@ class Banco:
         self.t = 10_000_000_000
         self.objetos, self.muro, self.persona = list(objetos), muro, persona
         self.eventos, self.modos = [], []
+        self.esquinas = Esquinas()
 
     def paso(self, scan_viejo=False):
         self.t += int(DT * 1e9)
         if self.t % int(0.1e9) < int(DT * 1e9):          # LD19 a 10 Hz
             self.scan = barrido(self.t - (10**9 if scan_viejo else 0), self.objetos, self.muro)
         odom = Pose(self.t, 0.0, 0.0, 0.0)
-        est = EstadoGlobal(t_ns=self.t, fsm=self.fsm.info(), persona=self.persona, odom=odom)
+        est = EstadoGlobal(t_ns=self.t, fsm=self.fsm.info(), persona=self.persona, esquinas=self.esquinas, odom=odom)
         s = self.nav.tick(getattr(self, "scan", None), None, odom, est)
         self.modos.append(s.modo)
         self.eventos += [(round((self.t - 10_000_000_000) / 1e9, 2), e) for e in s.eventos]
@@ -219,3 +220,75 @@ def test_maniobra_heredada_approach_sigue_andando():
                        esquinas=Esquinas(lejana=(2.0, 0.0), ultima="esquina_lejana"), odom=odom)
     s = n.tick(barrido(10**10), None, odom, est)
     assert s.cmd is not None and s.cmd[0] > 0 and s.modo == Modo.PASS
+
+
+# --- evasión VFH (paso 2) --------------------------------------------------------------------------
+def _persona(x=2.0, y=0.0, edad=0.0):
+    return Persona(x, y, 0.0, 0.0, edad, "persona_espalda", False)
+
+
+def test_follow_con_estatico_en_el_corredor_hace_override_con_vfh_y_vuelve_a_pass():
+    b = Banco(persona=_persona(), objetos=[(0.55, 0.0, 0.15)])
+    b.correr(9.5)                                            # bloquea, a los 8 s pasa a estático y sigue
+    assert b.fsm.estado == Estado.FOLLOW
+    s = b.correr(0.3)
+    assert s.modo == Modo.OVERRIDE and s.cmd[1] != 0.0 and 0.0 <= s.cmd[0] <= 0.12
+    b.objetos = []                                           # el obstáculo desaparece
+    b.correr(0.3)
+    assert b.modos[-1] == Modo.OVERRIDE                      # histéresis: aún no vuelve a PASS
+    assert b.correr(1.0).modo == Modo.PASS
+
+
+def test_follow_sin_persona_fresca_no_hace_override():
+    b = Banco(persona=_persona(edad=2.0), objetos=[(0.55, 0.0, 0.15)])
+    b.correr(12.0)
+    assert Modo.OVERRIDE not in b.modos
+
+
+def test_follow_sin_hueco_para_vfh_hace_stop_y_la_fsm_sigue_en_follow():
+    anillo = [(0.45 * math.cos(a), 0.45 * math.sin(a), 0.12) for a in (i * math.pi / 6 for i in range(12))]
+    b = Banco(persona=_persona(), objetos=anillo)
+    b.correr(10.0)
+    s = b.correr(0.2)
+    assert s.modo == Modo.STOP and s.cmd == (0.0, 0.0) and b.fsm.estado == Estado.FOLLOW
+
+
+# --- GUIDE y DONE (paso 3) --------------------------------------------------------------------------
+def test_guide_a_menos_de_0_3_m_de_la_meta_emite_inicio_alcanzado_y_para():
+    b = Banco(Estado.GUIDE, persona=_persona(-0.7, 0.0))
+    b.esquinas = Esquinas(inicio=(0.2, 0.0))
+    s = b.paso()
+    assert s.modo == Modo.STOP and s.cmd == (0.0, 0.0) and b.tipos() == [Tipo.INICIO_ALCANZADO]
+    assert b.fsm.estado == Estado.DONE
+    assert b.paso().modo == Modo.STOP and b.tipos() == [Tipo.INICIO_ALCANZADO]    # en DONE no repite
+
+
+def test_guide_sin_scan_valido_o_sin_meta_para():
+    b = Banco(Estado.GUIDE, persona=_persona(-0.7, 0.0))
+    b.esquinas = Esquinas(inicio=(2.0, 0.0))
+    assert b.correr(1.0, scan_viejo=True).modo == Modo.STOP
+    assert b.correr(1.0).modo == Modo.PASS
+
+
+def test_guide_velocidad_por_distancia_a_la_persona_con_histeresis():
+    b = Banco(Estado.GUIDE, persona=_persona(-0.7, 0.0))
+    b.esquinas = Esquinas(inicio=(2.0, 0.0))
+    s = b.correr(0.5)
+    assert s.modo == Modo.PASS and 0.0 < s.cmd[0] <= 0.15
+    b.persona = _persona(-1.15, 0.0)
+    s = b.correr(0.1)
+    assert s.modo == Modo.LIMIT and s.v_max == 0.06
+    b.persona = _persona(-1.4, 0.0)
+    assert b.correr(0.1).modo == Modo.STOP
+    b.persona = _persona(-1.15, 0.0)
+    assert b.correr(0.1).modo == Modo.STOP                  # sigue parado hasta < 1.0 m
+    b.persona = _persona(-0.9, 0.0)
+    assert b.correr(0.1).modo == Modo.PASS
+    b.persona = _persona(-0.9, 0.0, edad=0.8)               # persona no fresca
+    assert b.correr(0.1).modo == Modo.STOP
+
+
+def test_done_para():
+    b = Banco(Estado.DONE)
+    s = b.correr(0.5)
+    assert s.modo == Modo.STOP and s.cmd == (0.0, 0.0)

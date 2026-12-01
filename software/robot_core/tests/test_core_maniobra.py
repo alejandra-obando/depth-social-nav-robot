@@ -87,7 +87,7 @@ def test_va_a_la_esquina_avisa_gira_avanza_y_espera(esquina, rol, yaw):
     b.hasta(Estado.GUIDE, 1.0)
     for _ in range(round(3.0 / DT)):
         b.paso()
-    assert (b.x, b.y, b.yaw) == quieta                     # GUIDE aún no existe: quieto
+    assert (b.x, b.y, b.yaw) == quieta                     # sin persona fresca (el banco no manda) GUIDE espera
     assert b.voces == ["apartate", "esquina", "ponte_detras", "ponte_detras", "sigueme"]
     v = [h[1] for h in b.historia]
     w = [abs(h[2]) for h in b.historia]
@@ -131,3 +131,27 @@ def test_sube_el_volumen_de_las_frases_y_guarda_la_original(tmp_path):
         assert list(array.array("h", f.readframes(3))) == [0, 16000, -32000]
     assert (tmp_path / "originales" / ruta.name).read_bytes() == original
     assert normalizar(tmp_path) == []
+
+
+def test_tras_un_bloqueo_approach_no_repite_la_espera_de_5_s():
+    from robot_core.core.estado import EstadoGlobal, Esquinas, InfoFsm
+    from robot_core.core.maniobra import NavegacionEsquina
+    nav = NavegacionEsquina()
+    pose = Pose(0, 0.0, 0.0, 0.0)
+    esquinas = Esquinas(lejana=(3.0, 0.0), ultima="esquina_lejana")
+
+    def tick(estado, previo, t_en):
+        return nav.tick(None, None, pose, EstadoGlobal(fsm=InfoFsm(estado, previo, t_en), esquinas=esquinas))
+
+    assert tick(Estado.APPROACH, Estado.FOLLOW, 3.0).cmd == (0.0, 0.0)          # esperando
+    assert tick(Estado.APPROACH, Estado.FOLLOW, 5.1).cmd[0] > 0                 # ya avanza
+    assert tick(Estado.BLOQUEADO_DINAMICO, Estado.APPROACH, 1.0).cmd == (0.0, 0.0)
+    assert tick(Estado.APPROACH, Estado.BLOQUEADO_DINAMICO, 0.05).cmd[0] > 0    # vuelve sin esperar
+    # un bloqueo durante la espera sí la repite
+    nav2 = NavegacionEsquina()
+    nav2.tick(None, None, pose, EstadoGlobal(fsm=InfoFsm(Estado.APPROACH, Estado.FOLLOW, 2.0), esquinas=esquinas))
+    nav2.tick(None, None, pose, EstadoGlobal(fsm=InfoFsm(Estado.BLOQUEADO_DINAMICO, Estado.APPROACH, 0.1),
+                                             esquinas=esquinas))
+    s = nav2.tick(None, None, pose, EstadoGlobal(fsm=InfoFsm(Estado.APPROACH, Estado.BLOQUEADO_DINAMICO, 0.05),
+                                                 esquinas=esquinas))
+    assert s.cmd == (0.0, 0.0)

@@ -3,7 +3,7 @@
   APPROACH     espera a que la persona se quite y va (go-to-goal en polares, Aicardi et al. 1995) hasta
                `distancia` del tag de la esquina -> ESQUINA_ALCANZADA.
   TURN_AROUND  gira 180° y avanza `avance`, medido con odometría -> VUELTA_COMPLETA.
-  Resto        PASS; en SIGNAL, WAIT_PERSON y GUIDE el robot queda quieto.
+  Resto        PASS; en SIGNAL y WAIT_PERSON el robot queda quieto (GUIDE: core/navegacion_social.py).
 
 No esquiva obstáculos: solo lo protege freno_lidar (si algo se atraviesa, el robot espera).
 """
@@ -50,14 +50,17 @@ class NavegacionEsquina(Navegacion):
     def _reiniciar(self) -> None:
         self._rol: str | None = None        # esquina fijada al entrar en APPROACH
         self._llego = False
+        self._espero = False                # ya se cumplió la espera `t_apartarse`
         self._giro = 0.0                    # [rad] girado en TURN_AROUND
         self._yaw: float | None = None
         self._inicio: tuple[float, float, float] | None = None   # pose al terminar de girar
 
     def tick(self, scan, obstaculos_profundidad, odom: Pose | None, estado: EstadoGlobal) -> SalidaNavegacion:
         nombre = estado.fsm.estado
-        if nombre != self._estado:
-            self._estado = nombre
+        # BLOQUEADO_DINAMICO es transparente: al volver no se reinicia la maniobra (ni se repite la espera).
+        efectivo = estado.fsm.previo if nombre == Estado.BLOQUEADO_DINAMICO and estado.fsm.previo else nombre
+        if efectivo != self._estado:
+            self._estado = efectivo
             self._reiniciar()
         if nombre not in (Estado.APPROACH, Estado.TURN_AROUND):
             return SalidaNavegacion(cmd=(0.0, 0.0))
@@ -65,13 +68,17 @@ class NavegacionEsquina(Navegacion):
             return SalidaNavegacion(cmd=(0.0, 0.0))
         return self._aproximar(odom, estado) if nombre == Estado.APPROACH else self._vuelta(odom)
 
+    def _meta(self, estado: EstadoGlobal) -> tuple[float, float] | None:
+        """Tag de la esquina a la que va APPROACH (se fija al entrar)."""
+        self._rol = self._rol or estado.esquinas.ultima
+        return estado.esquinas.inicio if self._rol == "esquina_inicio" else estado.esquinas.lejana
+
     def _aproximar(self, odom: Pose, estado: EstadoGlobal) -> SalidaNavegacion:
         p = self.p
         llegada = SalidaNavegacion(cmd=(0.0, 0.0), eventos=[Evento(Tipo.ESQUINA_ALCANZADA)])
         if self._llego:
             return llegada
-        self._rol = self._rol or estado.esquinas.ultima
-        meta = estado.esquinas.inicio if self._rol == "esquina_inicio" else estado.esquinas.lejana
+        meta = self._meta(estado)
         if meta is None:
             return SalidaNavegacion(cmd=(0.0, 0.0))
         dx, dy = meta[0] - odom.x, meta[1] - odom.y
@@ -81,7 +88,8 @@ class NavegacionEsquina(Navegacion):
         if cerca and abs(rumbo) <= p.tolerancia_rumbo:
             self._llego = True
             return llegada
-        if estado.fsm.t_en_estado < p.t_apartarse:
+        self._espero = self._espero or estado.fsm.t_en_estado >= p.t_apartarse
+        if not self._espero:
             return SalidaNavegacion(cmd=(0.0, 0.0))
         w = _limitar(p.kp_w * rumbo, p.w_max)
         if cerca:                            # ya está a la distancia: solo falta mirarlo

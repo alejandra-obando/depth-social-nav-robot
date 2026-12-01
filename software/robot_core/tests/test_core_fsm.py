@@ -112,6 +112,19 @@ def test_maniobra_completa_estados_y_voces():
     assert correr(f, 20.0, ev(Tipo.PERSONA_DETRAS, Tipo.ESQUINA_VISTA, Tipo.PERSONA_PERDIDA)) == []
 
 
+def test_guide_llega_al_inicio_dice_fin_y_en_done_no_cambia_nada():
+    f = FSM(Estado.GUIDE)
+    assert f.paso(DT, ev(Tipo.INICIO_ALCANZADO)) == ["fin"] and f.estado == Estado.DONE
+    assert correr(f, 20.0, ev(Tipo.PERSONA_DETRAS, Tipo.PERSONA_PERDIDA, Tipo.INICIO_ALCANZADO)) == []
+    assert f.estado == Estado.DONE
+
+
+def test_bloqueo_en_guide_vuelve_sin_repetir_sigueme():
+    f = FSM(Estado.GUIDE)
+    assert f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO)) == ["permiso"]
+    assert f.paso(DT, [Evento(Tipo.OBSTACULO_LIBRE, {"motivo": "libre"})]) == [] and f.estado == Estado.GUIDE
+
+
 def test_una_sola_transicion_por_tick():
     f = FSM()
     f.paso(DT, ev(Tipo.PERSONA_PERDIDA, Tipo.PERSONA_VISTA))
@@ -151,7 +164,8 @@ def test_enlace_caido_repetido_habla_una_vez_y_ok_junto_a_eventos():
 def test_tablas_completas_y_stubs_declarados():
     assert set(AUTORIDAD) == set(CAMARA) == set(Estado)
     assert set(Estado) - STUBS == {Estado.FOLLOW, Estado.LOST, Estado.APPROACH, Estado.SIGNAL,
-                                   Estado.TURN_AROUND, Estado.WAIT_PERSON, Estado.BLOQUEADO_DINAMICO}
+                                   Estado.TURN_AROUND, Estado.WAIT_PERSON, Estado.BLOQUEADO_DINAMICO,
+                                   Estado.GUIDE, Estado.DONE}
     assert CAMARA[Estado.FOLLOW] == CAMARA[Estado.LOST] == (1, 25, 25)
     assert CAMARA[Estado.GUIDE] == (3, 3, 25)
 

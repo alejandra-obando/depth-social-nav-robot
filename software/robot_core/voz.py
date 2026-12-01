@@ -33,6 +33,7 @@ FRASES = {
     "ponte_detras": ("ponte_detras.wav", "Ponte detrás de mí, por favor"),
     "sigueme": ("guide.wav", "Sígueme"),
     "permiso": ("permiso.wav", "Permiso, por favor"),
+    "fin": ("fin.wav", "Llegamos. Fin del recorrido"),
 }
 PICO = 32000          # muestra máxima (16 bits) a la que se suben las frases flojas
 
