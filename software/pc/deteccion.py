@@ -49,6 +49,7 @@ class Deteccion:
     lado_px: float    # lado medio del tag en píxeles
     esquinas: np.ndarray
     variante: str
+    y: float = 0.0    # [m] vertical en el marco de la cámara (+ abajo)
 
 
 @dataclass
@@ -158,4 +159,4 @@ class DetectorTags:
         c = d.corners
         lado = float(np.mean([np.linalg.norm(c[i] - c[(i + 1) % 4]) for i in range(4)]))
         return Deteccion(rol.nombre, d.tag_id, float(d.decision_margin), float(np.linalg.norm(t)),
-                         float(t[0]), float(t[2]), lado, c, variante)
+                         float(t[0]), float(t[2]), lado, c, variante, float(t[1]))

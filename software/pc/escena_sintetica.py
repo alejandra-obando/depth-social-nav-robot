@@ -32,13 +32,13 @@ def dibujar(persona, pose=(0.0, 0.0, 0.0), otros=()) -> np.ndarray:
     return img
 
 
-def _pegar(img, tag_id: int, tamano: float, x: float, z: float) -> None:
+def _pegar(img, tag_id: int, tamano: float, x: float, z: float, y: float = 0.0) -> None:
     if z < 0.25:
         return
     tag = imagen_tag(tag_id)
     h = tamano * 10 / 8 / 2                                  # medio lado con el margen
     k = 2                                                    # se dibuja al doble y se reduce
-    destino = np.float32([[(F * (x + sx * h) / z + CX) * k, (F * (sy * h) / z + CY) * k]
+    destino = np.float32([[(F * (x + sx * h) / z + CX) * k, (F * (y + sy * h) / z + CY) * k]
                           for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     n = tag.shape[0]
     origen = np.float32([[0, 0], [n, 0], [n, n], [0, n]])

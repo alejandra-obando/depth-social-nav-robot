@@ -74,11 +74,21 @@ class ParamsEsquina:
 
 
 @dataclass(frozen=True)
+class ParamsGuia:
+    """GUIDE: la persona va detrás y la ve la cámara trasera (C270)."""
+    suavizado: float = 0.5       # peso de la medida nueva (1 = último valor)
+    salto: float = 0.4           # [m] más lejos que esto de la anterior: no se suaviza
+    memoria_s: float = 0.5       # [s] la anterior deja de valer para suavizar
+
+
+@dataclass(frozen=True)
 class Config:
     params: Params = field(default_factory=Params)
     esquina: ParamsEsquina = field(default_factory=ParamsEsquina)
     camara: MontajeCamara = field(default_factory=MontajeCamara)
     margen_min: float = 30.0
+    camara_c270: MontajeCamara = field(default_factory=lambda: MontajeCamara(-0.147, 0.0, np.pi, 0.82))
+    guia: ParamsGuia = field(default_factory=ParamsGuia)
 
 
 def cargar_config(ruta: str | Path = AQUI / "seguimiento.yaml") -> Config:
@@ -90,8 +100,11 @@ def cargar_config(ruta: str | Path = AQUI / "seguimiento.yaml") -> Config:
     esquina = dict(d.get("esquina", {}))
     if "roles" in esquina:
         esquina["roles"] = tuple(esquina["roles"])
+    base = Config()
     return Config(Params(**s), ParamsEsquina(**esquina), MontajeCamara(**d.get("camara_d415", {})),
-                  float(d.get("deteccion", {}).get("margen_min", 30.0)))
+                  float(d.get("deteccion", {}).get("margen_min", 30.0)),
+                  MontajeCamara(**{**vars(base.camara_c270), **d.get("camara_c270", {})}),
+                  ParamsGuia(**d.get("guia", {})))
 
 
 @dataclass
@@ -264,6 +277,31 @@ class VigiaDetras:
         return t_ns - self._desde >= self.p.t_detras * 1e9
 
 
+class VigiaGuia:
+    """GUIDE: posición en odom de la persona que va detrás, con el tag del pecho que ve la C270.
+    La más cercana si hay varias; un suavizado leve. Sin tag no inventa: la edad crece."""
+
+    def __init__(self, p: ParamsGuia, camara: MontajeCamara):
+        self.p, self.camara = p, camara
+        self.reiniciar()
+
+    def reiniciar(self) -> None:
+        self.posicion: np.ndarray | None = None
+        self.t_visto = 0
+
+    def __call__(self, t_ns: int, pose, tags) -> bool:
+        """`tags`: [(x, y, z)] de cámara de los tags del pecho vistos. True si se actualizó."""
+        if not tags or pose is None:
+            return False
+        base = min((self.camara.a_base_3d(*t) for t in tags), key=lambda b: np.hypot(*b))
+        pos = a_odom(pose, base)
+        if (self.posicion is not None and t_ns - self.t_visto <= self.p.memoria_s * 1e9
+                and np.linalg.norm(pos - self.posicion) <= self.p.salto):
+            pos = self.posicion + self.p.suavizado * (pos - self.posicion)
+        self.posicion, self.t_visto = pos, t_ns
+        return True
+
+
 class Seguidor:
     NUNCA, VISTA, PERDIDA = "NUNCA", "VISTA", "PERDIDA"
 
@@ -276,6 +314,7 @@ class Seguidor:
         self.fusion = FusionPiernas()
         self.esquina = VigiaEsquina(self.config.esquina, self.config.camara)
         self.detras = VigiaDetras(self.config.esquina)
+        self.guia = VigiaGuia(self.config.guia, self.config.camara_c270)
         self.reiniciar()
 
     def reiniciar(self) -> None:
@@ -296,15 +335,17 @@ class Seguidor:
         self.fusion.reiniciar()
         self.esquina.reiniciar()
         self.detras.reiniciar()
+        self.guia.reiniciar()
 
     # ------------------------------------------------------------------
     def procesar(self, t_ns: int, medida: dict[int, tuple[float, float]] | None, estado: dict | None,
                  edad_estado: float = 0.0, hay_imagen: bool = True, esquinas=(),
-                 trasera=None) -> Salida:
+                 trasera=None, guia=None) -> Salida:
         """Un cuadro. `medida` = {id: (x_cam, z_cam)} de los tags de la persona vistos, o None; `estado` = último STATE
         y `edad_estado` los segundos desde que llegó; `hay_imagen` False si el cuadro no es de la
         D415 (no cuenta como ausencia). `esquinas`: [(id, rol, x_cam, z_cam)] vistos por la D415;
-        `trasera`: distancias a los tags del pecho si el cuadro es de la C270, si no None."""
+        `trasera`: distancias a los tags del pecho si el cuadro es de la C270 en WAIT_PERSON, si no None;
+        `guia`: [(x, y, z)] de cámara de esos tags si el cuadro es de la C270 en GUIDE, si no None."""
         if estado is not None:
             self.odom.agregar(estado["odom"])
         if self.odom.reinicios != self._reinicios_odom:
@@ -340,6 +381,7 @@ class Seguidor:
                          "edad": round(max(t_ns - self._t_visto, 0) / 1e9, 3), "rol": ROL,
                          "predicha": not visto}
         self._vigilar_distancia(t_ns, dt, nombre, visto, s)
+        self._guiar(t_ns, pose_cuadro, nombre, guia, s)
 
         objetivo = None                                  # (v, w); None: sin base fiable, parar ya
         activo = fsm is not None and not fsm["congelado"] and nombre in ("FOLLOW", "LOST")
@@ -421,6 +463,19 @@ class Seguidor:
         pose = self.odom.ultima()
         if self.esquina.posicion is not None and pose is not None:
             s.esquina = polar(pose, self.esquina.posicion)[0]
+
+    def _guiar(self, t_ns: int, pose_cuadro, nombre: str | None, guia, s: Salida) -> None:
+        """En GUIDE la persona que se manda es la de la C270 (la de la D415 ya no se ve)."""
+        if nombre != "GUIDE":
+            self.guia.reiniciar()
+            return
+        visto = guia is not None and self.guia(t_ns, pose_cuadro, guia)
+        s.persona = None                            # sin haberla visto detrás, que el robot la envejezca
+        if self.guia.posicion is not None:
+            x, y = self.guia.posicion
+            s.persona = {"x": round(float(x), 3), "y": round(float(y), 3), "vx": 0.0, "vy": 0.0,
+                         "edad": round(max(t_ns - self.guia.t_visto, 0) / 1e9, 3), "rol": ROL_DETRAS,
+                         "predicha": not visto}
 
     def _vigilar_distancia(self, t_ns: int, dt: float, nombre: str | None, visto: bool, s: Salida) -> None:
         """PERSONA_LEJOS: más de 1.2 m y creciendo (o más de 1.5 m). PERSONA_CERCA al volver."""
