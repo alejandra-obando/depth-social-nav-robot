@@ -16,7 +16,7 @@ RATE = 22050
 
 # alert -> phrase (Spanish, as in the exam plan).
 PHRASES = {
-    "start": "Guíame",                                            # phase 1 starts (back tag first seen)
+    "start": "Ya estoy listo, te sigo",                           # phase 1 starts (back tag first seen)
     "obstacle": "Cuidado. Obstáculo",                            # VFH slows the robot down
     "lost": "Espera. No veo",                                    # LOST (repeated)
     "found": "Te encontré",                                      # LOST -> FOLLOW, WAIT_PERSON -> GUIDE

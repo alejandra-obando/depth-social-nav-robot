@@ -7,6 +7,7 @@ import argparse
 import logging
 import signal
 import sys
+from dataclasses import replace
 
 from .app import Robot
 from .camaras import RUTA, ClienteStreamer
@@ -29,6 +30,9 @@ def main():
 
     camaras = ClienteStreamer(a.socket_camaras) if a.socket_camaras and not a.sin_ros else None
     robot = Robot(ServidorControl(a.puerto), Voz(), camaras, registro=a.registro)
+    nav = robot.nucleo.navegacion
+    if hasattr(nav, "g") and hasattr(nav.g, "plan_en_hilo"):   # el plan de la vuelta no frena el tick
+        nav.g = replace(nav.g, plan_en_hilo=True)
     logging.getLogger("robot_core").info("control escuchando en TCP %d", robot.servidor.puerto)
     try:
         if a.sin_ros:

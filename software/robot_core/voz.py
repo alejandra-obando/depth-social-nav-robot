@@ -11,7 +11,7 @@ log = logging.getLogger("robot_core")
 
 # nombre en la FSM -> (archivo, frase). start/found/corner se comparten con la v1.
 FRASES = {
-    "guiame": ("start.wav", "Guíame"),
+    "guiame": ("start.wav", "Ya estoy listo, te sigo"),
     "encontrado": ("found.wav", "Te encontré"),
     "perdido": ("te_perdi.wav", "Te perdí, acércate por favor"),
     "lejos": ("mas_despacio.wav", "Más despacio, por favor"),

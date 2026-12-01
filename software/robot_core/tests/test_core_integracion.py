@@ -52,6 +52,7 @@ class Mundo:
         self.seguir = False                 # el PC sigue a la persona (FOLLOW)
         self.sigue_atras = False            # la persona camina detrás del robot (GUIDE)
         self.detras = False
+        self.edad_persona = 0.05            # [s] desde que el PC vio el tag (más: alguien lo tapa)
         self.voces, self.hist = [], []
         self.eventos = []
         if inicio is not None:
@@ -72,8 +73,9 @@ class Mundo:
             self.persona = (self.persona[0] + dx * k, self.persona[1] + dy * k)
         vx, w, persona = 0.0, 0.0, None
         if self.persona is not None:
-            persona = Persona(self.persona[0], self.persona[1], 0.0, 0.0, 0.05, "persona_espalda", False)
-            if self.seguir and estado == Estado.FOLLOW:
+            persona = Persona(self.persona[0], self.persona[1], 0.0, 0.0, self.edad_persona, "persona_espalda",
+                              self.edad_persona > 0.1)
+            if self.seguir and estado == Estado.FOLLOW and self.edad_persona < 1.0:
                 dx, dy = self.persona[0] - self.x, self.persona[1] - self.y
                 vx = max(0.0, min(0.19, 0.6 * (math.hypot(dx, dy) - 0.9)))
                 w = max(-1.0, min(1.0, 1.4 * _env(math.atan2(dy, dx) - self.yaw)))

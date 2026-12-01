@@ -1,5 +1,8 @@
 """NavegacionSocial paso 1: grilla LiDAR, corredor y bloqueo dinámico, con barridos sintéticos."""
+import dataclasses
 import math
+
+import pytest
 from dataclasses import replace
 
 from robot_core.core.estado import Esquinas, Estado, EstadoGlobal, InfoFsm, Modo, Persona, Pose
@@ -254,22 +257,68 @@ def test_follow_sin_hueco_para_vfh_hace_stop_y_la_fsm_sigue_en_follow():
 
 
 # --- GUIDE: ruta de maniobra + VFH solo con estáticas, y DONE ----------------------------------------
-def _guia(ruta_x=3.0, **kw):
-    """GUIDE con el robot en el origen y la ruta de vuelta (ruta[0] es el inicio) recta hacia +x."""
+def _guia(ruta_x=3.0, plan=True, **kw):
+    """GUIDE con el robot en el origen y la ruta de vuelta (ruta[0] es el inicio) recta hacia +x.
+    plan=False: la vuelta sin mapa (ruta al revés + VFH), que queda de respaldo si no hay camino."""
     b = Banco(Estado.GUIDE, **kw)
+    b.nav.g = dataclasses.replace(b.nav.g, plan_en_guia=plan)
     b.nav.ruta = [(ruta_x - 0.2 * k, 0.0) for k in range(round(ruta_x / 0.2) + 1)]
     return b
 
 
-def test_guide_sin_estaticos_usa_el_cmd_de_la_ruta():
+def test_guide_con_plan_sin_estaticos_avanza_por_la_ruta():
     b = _guia()
+    s = b.correr(1.0)
+    assert s.modo == Modo.PASS and s.cmd[0] > 0.0 and abs(s.cmd[1]) < 0.2
+    assert b.nav.plan and not b.nav._evadiendo
+
+
+def test_guide_con_plan_rodea_el_estatico_sin_vfh():
+    b = _guia(objetos=[(0.55, 0.0, 0.15)])
+    b.correr(9.5)                                            # bloquea, a los 8 s pasa a estático y sigue
+    assert b.fsm.estado == Estado.GUIDE
+    s = b.correr(1.0)
+    assert not b.nav._evadiendo and s.cmd[1] != 0.0          # gira hacia el rodeo planeado, sin VFH
+    assert min(math.hypot(x - 0.55, y) for x, y in b.nav.plan) > 0.15 + b.nav.mapa.p.radio - 0.05
+
+
+def test_guide_con_plan_en_hilo_espera_quieto_y_luego_avanza():
+    """En la Pi el plan se calcula en otro hilo: mientras llega el primero, el robot espera quieto."""
+    b = _guia()
+    b.nav.g = dataclasses.replace(b.nav.g, plan_en_hilo=True)
+    b.correr(0.05)                                           # primer tick: la maniobra fija el punto `_mira`
+    s = b.correr(0.05)
+    assert b.nav.plan or s.cmd == (0.0, 0.0)
+    b.nav._hilo_plan.join(2.0)
+    s = b.correr(0.5)
+    assert b.nav.plan and s.modo == Modo.PASS and s.cmd[0] > 0.0 and not b.nav._evadiendo
+
+
+@pytest.mark.parametrize("hilo", [False, True])
+def test_guide_sin_camino_sigue_con_la_vuelta_de_antes(monkeypatch, hilo):
+    """Prueba real del 1 dic: el plan no encontró camino y la vuelta de respaldo fallaba en cada tick
+    (`_i` None): el robot quedó quieto con la persona detrás."""
+    import robot_core.core.navegacion_social as ns
+    monkeypatch.setattr(ns, "planear", lambda *a, **k: None)
+    b = _guia()
+    b.nav.g = dataclasses.replace(b.nav.g, plan_en_hilo=hilo)
+    for _ in range(40):                                      # 2 s, varios replaneos
+        s = b.correr(0.05)
+        if b.nav._hilo_plan is not None:
+            b.nav._hilo_plan.join(1.0)
+    assert b.nav._sin_camino                                 # y ningún tick lanzó error
+    assert s.cmd[0] > 0.0                                    # sigue avanzando por la ruta
+
+
+def test_guide_sin_estaticos_usa_el_cmd_de_la_ruta():
+    b = _guia(plan=False)
     s = b.correr(1.0)
     assert s.modo == Modo.PASS and s.cmd[0] > 0.0 and abs(s.cmd[1]) < 1e-6
     assert b.nav._mira is not None and not b.nav._evadiendo
 
 
 def test_guide_con_estatico_en_la_ruta_usa_vfh_y_vuelve_al_cmd_de_la_ruta():
-    b = _guia(objetos=[(0.55, 0.0, 0.15)])
+    b = _guia(plan=False, objetos=[(0.55, 0.0, 0.15)])
     b.correr(9.5)                                            # bloquea, a los 8 s pasa a estático y sigue
     assert b.fsm.estado == Estado.GUIDE
     s = b.correr(0.3)

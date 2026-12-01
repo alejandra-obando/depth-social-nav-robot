@@ -7,6 +7,9 @@ bloqueo por objetos dinámicos. Python puro. Hereda la maniobra de esquina de `N
               se movió); ocupada `t_estatico` sin interrupción fuera del corredor -> ESTATICA.
               Celdas que aparecen ya dentro del corredor sin haberse visto libres: DINAMICA (conservador).
               Excepto si tocan una celda ESTATICA (borde del mismo objeto que se descubre al moverse): ESTATICA.
+              Y si la celda fue ESTATICA hace menos de `memoria_estatica` (un rayo rasante la liberó): ESTATICA.
+              Pero las manchas de tamaño de persona cuyo centroide se desplaza a más de `v_movil` son
+              DINAMICAS enteras (alguien que estaba quieto y echa a andar), aunque tocaran estáticas.
               Los puntos a menos de `radio_persona` de `estado.persona` (si es fresca) se ignoran.
   Corredor    rectángulo delante del robot (en FOLLOW apunta hacia la persona).
   Regla 4/8   solo en FOLLOW, APPROACH y GUIDE: >= `min_celdas` dinámicas en el corredor ->
@@ -33,19 +36,26 @@ Evasión VFH (paso 2). Se usa `core/vfh.py` con las celdas ocupadas en base_link
               (`_mira`), VFH hacia ese punto a `v_guia` de la maniobra (modo PASS) hasta `t_libre_evasion` con el
               corredor libre; entonces vuelve el cmd de la ruta. No hay VFH mientras `afinando` (tag
               de llegada) ni si hay evento de llegada; sí bloqueo dinámico y STOP.
+              Con `plan_en_guia` (por defecto) eso queda solo de respaldo: la grilla alimenta un mapa de
+              toda la diagonal (`MapaGlobal`, no se borra al salir de la ventana) y la vuelta sigue el camino
+              más barato al inicio (core/planificador.py: celdas conocidas, cerca de la ruta de ida, lejos
+              de los obstáculos), replaneado cada `t_replan`, en curva y con giro máximo `w_plan`.
 DONE          STOP.
 
 Pendiente: barrido virtual de profundidad en `_rayos`.
 """
 from __future__ import annotations
 
+import logging
 import math
+import threading
 from dataclasses import dataclass
 
 from .estado import Estado, EstadoGlobal, Modo, Pose
 from .eventos import Evento, Tipo
 from .maniobra import NavegacionEsquina, ParamsManiobra
 from .navegacion import Barrido, Profundidad, SalidaNavegacion
+from .planificador import MapaGlobal, ParamsPlan, diagnostico, planear
 from .vfh import VFH
 
 NUEVA, DINAMICA, ESTATICA = "nueva", "dinamica", "estatica"
@@ -59,7 +69,14 @@ class ParamsNavegacion:
     t_estatico: float = 1.0             # [s]
     t_libre: float = 0.5                # [s] corredor libre para desbloquear
     t_estatico_forzado: float = 8.0     # [s] bloqueado -> las celdas pasan a estáticas
+    memoria_estatica: float = 30.0      # [s] una celda ESTATICA que un rayo rasante liberó vuelve ESTATICA
+                                        # si se reocupa antes de este plazo (si no: falso "Permiso")
     min_celdas: int = 2                 # celdas dinámicas en el corredor para bloquear (filtra ruido)
+    # manchas que se desplazan: una persona que estaba quieta (sus celdas ya ESTATICAS) y echa a andar
+    v_movil: float = 0.3                # [m/s] una mancha más rápida que esto es DINAMICA entera
+    t_movil: float = 0.4                # [s] ventana mínima para medir su desplazamiento
+    d_movil: float = 0.12               # [m] desplazamiento mínimo (el ruido del centroide es menor)
+    tam_movil: float = 0.7              # [m] manchas más grandes (paredes, filas de cajas) no se siguen
     # corredor, en base_link
     frente: float = 0.163               # x del frente del robot
     semiancho: float = 0.153 + 0.08     # huella + margen por lado
@@ -86,6 +103,14 @@ class ParamsNavegacion:
     giro_adelante: float = 0.4          # [rad] más desviado que esto: solo gira
     sin_evasion_a: float = 1.1          # [m] APPROACH: más cerca del tag no hay VFH (su soporte y la pared
                                         # no son un obstáculo que rodear)
+    # GUIDE con mapa de la diagonal y camino planeado (core/planificador.py)
+    plan_en_guia: bool = True           # False: la vuelta de antes (ruta al revés + VFH)
+    t_replan: float = 0.5               # [s]
+    mirada_plan: float = 0.5            # [m] persigue el punto del camino a esta distancia
+    w_plan: float = 0.35                # [rad/s] giro máximo siguiendo el camino (antes 0.5)
+    giro_en_sitio: float = 1.4          # [rad] error de rumbo desde el que gira quieto (antes 0.6)
+    plan_en_hilo: bool = False          # True en la Pi (__main__): allí un plan tarda 50-120 ms, más que un
+                                        # tick; el tick sigue con el plan anterior. Las pruebas: en el tick
 
 
 class NavegacionSocial(NavegacionEsquina):
@@ -95,6 +120,8 @@ class NavegacionSocial(NavegacionEsquina):
         self.g = params
         self._ocup: dict[tuple[int, int], list] = {}    # celda -> [t_primera_ocupacion, clase]
         self._libre: dict[tuple[int, int], float] = {}  # celda -> t_ultima_libre
+        self._fue_estatica: dict[tuple[int, int], float] = {}  # celda ESTATICA liberada -> t de liberación
+        self._pistas: list[list[tuple[float, float, float]]] = []  # manchas seguidas: [(t, x, y)]
         self._t_scan: int | None = None
         self._cor = (0.0, 0.0, 1.0, 0.0)                # origen (x, y) y dirección (cos, sin) en odom
         self._t_bloq: float | None = None
@@ -102,6 +129,11 @@ class NavegacionSocial(NavegacionEsquina):
         self.vfh = VFH(radio=params.frente, margen=params.margen_vfh)
         self._evadiendo = False
         self._t_sin_est: float | None = None
+        self.mapa = MapaGlobal(ParamsPlan(celda=params.celda))
+        self.plan: list[tuple[float, float]] | None = None
+        self._hilo_plan: threading.Thread | None = None
+        self._sin_camino = False                        # el último plan no encontró camino
+        self._t_plan: float | None = None
 
     # ------------------------------------------------------------------ tick
     def tick(self, scan, obstaculos_profundidad, odom: Pose | None, estado: EstadoGlobal) -> SalidaNavegacion:
@@ -133,6 +165,10 @@ class NavegacionSocial(NavegacionEsquina):
         follow, guia = nombre == Estado.FOLLOW, nombre == Estado.GUIDE
         v_tope = self.p.v_guia if guia else g.v_evasion
         if guia:                                        # persigue el punto de la ruta de vuelta
+            if g.plan_en_guia and not salida.eventos and self._mira is not None:
+                plan = self._seguir_plan(odom, t)       # también a menos de 1 m del inicio (afinando):
+                if plan is not None:                    # solo el tag de llegada visto le pasa el mando
+                    return plan                         # a la maniobra (`_mira` None)
             if salida.eventos or self.afinando or self._mira is None:
                 self._evadiendo, self._t_sin_est = False, None
                 return salida
@@ -172,6 +208,51 @@ class NavegacionSocial(NavegacionEsquina):
         if cmd is None:
             return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0))
         return SalidaNavegacion(Modo.OVERRIDE if follow else Modo.PASS, cmd=cmd)
+
+    def _seguir_plan(self, odom: Pose, t: float) -> SalidaNavegacion | None:
+        """GUIDE: sigue el camino planeado al inicio sobre el mapa de la diagonal. None si no hay camino
+        (queda la vuelta de antes)."""
+        g, p = self.g, self.p
+        if self._t_plan is None or t - self._t_plan >= g.t_replan:
+            self._t_plan = t
+            args = ((odom.x, odom.y), self.ruta[0], list(reversed(self.ruta)))
+            if not g.plan_en_hilo:
+                self._planear_en_hilo(self.mapa, *args)
+            elif self._hilo_plan is None or not self._hilo_plan.is_alive():
+                self._hilo_plan = threading.Thread(target=self._planear_en_hilo, args=(self.mapa.foto(), *args),
+                                                   name="plan_vuelta", daemon=True)
+                self._hilo_plan.start()
+        plan = self.plan                # el otro hilo puede cambiar `self.plan`: se lee una sola vez
+        if not plan:
+            if not self._sin_camino and self._hilo_plan is not None and self._hilo_plan.is_alive():
+                return SalidaNavegacion(cmd=(0.0, 0.0))      # el primer plan de la vuelta aún se calcula
+            return None                 # sin camino: la vuelta de antes (con el `_i` que dejó la maniobra)
+        self._i = None                  # la maniobra busca el punto de la ruta más cercano en cada tick:
+        aqui = (odom.x, odom.y)         # al acercarse al inicio, retoma ella
+        k = min(range(len(plan)), key=lambda j: math.dist(aqui, plan[j]))
+        while k < len(plan) - 1 and math.dist(aqui, plan[k]) < g.mirada_plan:
+            k += 1
+        x, y = plan[k]
+        self._mira = (x, y)
+        e = math.atan2(math.sin(math.atan2(y - odom.y, x - odom.x) - odom.yaw),
+                       math.cos(math.atan2(y - odom.y, x - odom.x) - odom.yaw))
+        w = max(-g.w_plan, min(g.w_plan, p.kp_w * e))
+        if abs(e) >= g.giro_en_sitio:   # el camino quedó detrás: gira quieto
+            return SalidaNavegacion(cmd=(0.0, math.copysign(max(abs(w), p.w_min), w)))
+        v = p.v_guia * (1.0 - abs(e) / g.giro_en_sitio)          # en curva: más despacio cuanto más gira
+        return SalidaNavegacion(cmd=(max(v, p.v_min), w))
+
+    def _planear_en_hilo(self, mapa, robot, inicio, ruta) -> None:
+        log = logging.getLogger("robot_core")
+        try:
+            plan = planear(mapa, robot, inicio, ruta)
+        except Exception:                                       # sin plan: queda la vuelta de antes
+            log.exception("planificador")
+            plan = None
+        if plan is None and not self._sin_camino:               # una vez por racha: por qué no hay camino
+            log.warning("plan de vuelta: SIN CAMINO (queda la vuelta de antes) %s", diagnostico(mapa, robot, inicio))
+        self._sin_camino = plan is None
+        self.plan = plan                # una asignación: el tick ve el plan viejo o el nuevo
 
     def _rebasar(self, odom: Pose) -> None:
         """Con el rodeo el robot queda a más de `mira` de los puntos de la ruta que pasó de lado y la
@@ -308,29 +389,83 @@ class NavegacionSocial(NavegacionEsquina):
                 if cel in nuevas or not (ix0 <= cel[0] <= ix1 and iy0 <= cel[1] <= iy1):
                     continue
                 libre[cel] = t
-                ocup.pop(cel, None)
+                o = ocup.pop(cel, None)
+                if o is not None and o[1] == ESTATICA:
+                    self._fue_estatica[cel] = t
         # 3. ocupación
         for cel in nuevas:
             if cel in ocup:
                 continue
             tl = libre.get(cel)
             reciente = tl is not None and t - tl < g.t_estatico
-            if (reciente or self._en_corredor_celda(cel)) and self._borde_estatico(cel):
+            te = self._fue_estatica.get(cel)
+            if te is not None and t - te < g.memoria_estatica:
+                ocup[cel] = [t, ESTATICA]       # borde de un objeto fijo que un rayo rasante había liberado
+            elif (reciente or self._en_corredor_celda(cel)) and self._borde_estatico(cel):
                 ocup[cel] = [t, ESTATICA]       # el borde de un objeto estático se descubre al moverse el robot
             else:
                 ocup[cel] = [t, DINAMICA if reciente or self._en_corredor_celda(cel) else NUEVA]
+        # 3b. manchas que se desplazan (una persona que arranca): todas sus celdas DINAMICAS
+        for cel in self._moviles(nuevas, t):
+            ocup[cel] = [t, DINAMICA]
+            self._fue_estatica.pop(cel, None)
         # 4. persona, poda y estáticas
         if persona is not None:
             r2 = g.radio_persona ** 2
             for cel in [c for c in ocup if ((c[0] + .5) * res - persona.x) ** 2
                         + ((c[1] + .5) * res - persona.y) ** 2 < r2]:
-                del ocup[cel]
-        for d in (ocup, libre):
+                if ocup.pop(cel)[1] == ESTATICA:     # la persona pasa junto a un objeto fijo: al
+                    self._fue_estatica[cel] = t      # alejarse, el objeto no es un obstáculo nuevo
+        for d in (ocup, libre, self._fue_estatica):
             for cel in [c for c in d if not (ix0 <= c[0] <= ix1 and iy0 <= c[1] <= iy1)]:
                 del d[cel]
         for cel, o in ocup.items():
             if o[1] != ESTATICA and t - o[0] >= g.t_estatico and not self._en_corredor_celda(cel):
                 o[1] = ESTATICA
+        # 5. mapa de toda la diagonal (no se poda con la ventana)
+        self.mapa.integrar([c for c, o in ocup.items() if o[1] == ESTATICA],
+                           [c for c, tl in libre.items() if tl == t], (odom.x, odom.y))
+
+    def _moviles(self, nuevas: set, t: float) -> list:
+        """Agrupa las celdas impactadas en este scan en manchas (8 vecinas) y sigue cada mancha de
+        tamaño de persona entre scans por su centroide (odom). Devuelve las celdas de las manchas que
+        se desplazaron a más de `v_movil` en al menos `t_movil` s. Sin esto, alguien que estaba quieto
+        y echa a andar contagia ESTATICA a cada celda nueva (`_borde_estatico`) y el robot lo rodea
+        en vez de parar y pedir permiso."""
+        g, res = self.g, self.g.celda
+        pendientes, salida, pistas = set(nuevas), [], []
+        previas = list(self._pistas)
+        while pendientes:
+            semilla = pendientes.pop()
+            comp, cola = [semilla], [semilla]
+            while cola:
+                cx, cy = cola.pop()
+                for i in (-1, 0, 1):
+                    for j in (-1, 0, 1):
+                        v = (cx + i, cy + j)
+                        if v in pendientes:
+                            pendientes.discard(v)
+                            comp.append(v)
+                            cola.append(v)
+            xs = [(c[0] + .5) * res for c in comp]
+            ys = [(c[1] + .5) * res for c in comp]
+            if max(max(xs) - min(xs), max(ys) - min(ys)) > g.tam_movil:
+                continue
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            j = min(range(len(previas)), key=lambda k: math.dist(previas[k][-1][1:], (mx, my)), default=None)
+            hist = []
+            if j is not None and math.dist(previas[j][-1][1:], (mx, my)) < 0.5:
+                hist = previas.pop(j)
+            hist = [h for h in hist if t - h[0] <= 1.0] + [(t, mx, my)]
+            pistas.append(hist)
+            viejos = [h for h in hist if t - h[0] >= g.t_movil]
+            if viejos:
+                t0, x0, y0 = viejos[0]
+                d = math.hypot(mx - x0, my - y0)
+                if d >= g.d_movil and d / (t - t0) >= g.v_movil:
+                    salida.extend(comp)
+        self._pistas = pistas
+        return salida
 
     def _borde_estatico(self, cel) -> bool:
         """Hay una celda ESTATICA vecina (8 vecinas): la celda nueva es parte de ese objeto."""
