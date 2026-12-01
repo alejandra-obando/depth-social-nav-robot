@@ -23,13 +23,19 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="publica en cmd_vel_dry: las ruedas no se mueven")
     ap.add_argument("--socket-camaras", default=RUTA, help='socket de cam_streamer ("" = no usar)')
     ap.add_argument("--registro", metavar="ARCHIVO", help="guarda un STATE por tick (jsonl)")
+    ap.add_argument("--grabar-nube", metavar="CARPETA",
+                    help="guarda la profundidad + pose + LiDAR en CARPETA/nube_<fecha> (pc/video_nube.py)")
     a, resto = ap.parse_known_args()
     if resto and resto[0] != "--ros-args":
         ap.error(f"argumentos desconocidos: {resto}")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
 
     camaras = ClienteStreamer(a.socket_camaras) if a.socket_camaras and not a.sin_ros else None
-    robot = Robot(ServidorControl(a.puerto), Voz(), camaras, registro=a.registro)
+    nube = None
+    if a.grabar_nube and camaras is not None:
+        from .grabador_nube import GrabadorNube
+        nube = GrabadorNube(a.grabar_nube)
+    robot = Robot(ServidorControl(a.puerto), Voz(), camaras, registro=a.registro, nube=nube)
     nav = robot.nucleo.navegacion
     if hasattr(nav, "g") and hasattr(nav.g, "plan_en_hilo"):   # el plan de la vuelta no frena el tick
         nav.g = replace(nav.g, plan_en_hilo=True)

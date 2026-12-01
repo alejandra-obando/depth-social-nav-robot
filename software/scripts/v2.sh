@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # From the PC: start / stop social-nav-v2 (cam_streamer + robot_core, user services, no sudo).
-#   software/scripts/v2.sh start [--dry-run]
-#     --dry-run   publishes cmd_vel_dry: the wheels never move
+#   software/scripts/v2.sh start [--dry-run] [--grabar-nube]
+#     --dry-run      publishes cmd_vel_dry: the wheels never move
+#     --grabar-nube  robot_core saves the D415 depth + pose + LiDAR in ~/grabaciones_nube/nube_<date>
+#                    on the Pi (separate thread, drops frames if it falls behind); then
+#                    `v2.sh traer-nube [DEST]` and pc/video_nube.py build the point-cloud video on the PC
+#                    (probar.sh ... --nube does all of it and leaves everything on the PC)
 #   The robot never plays sound (a speaker powered by the Pi trips its USB over-current); the
 #   phrases sound on the PC (seguir.py --voz).
 #   software/scripts/v2.sh stop | status | log
@@ -15,7 +19,7 @@ case "${1:-}" in
   start)
     ARGS=
     for a in "${@:2}"; do
-      case "$a" in --dry-run) ARGS="$ARGS $a" ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
+      case "$a" in --dry-run) ARGS="$ARGS $a" ;; --grabar-nube) ARGS="$ARGS --grabar-nube ~/grabaciones_nube" ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
     done
     ARGS=${ARGS# }
     ssh "$PI" "ARGS='$ARGS' bash -s" <<'REMOTE'
@@ -35,15 +39,27 @@ mkdir -p ~/.config/social_nav
 echo "ROBOT_CORE_ARGS=\"$ARGS\"" > ~/.config/social_nav/v2.env
 systemctl --user start social-nav-v2.target
 sleep 3
-systemctl --user is-active cam-streamer robot-core || { journalctl --user-unit cam-streamer --user-unit robot-core -n 20 --no-pager; exit 1; }
+systemctl --user is-active cam-streamer robot-core && systemctl --user is-active -q robot-core && systemctl --user is-active -q cam-streamer || { journalctl --user-unit cam-streamer --user-unit robot-core -n 20 --no-pager; exit 1; }
 REMOTE
     echo "social-nav-v2 started ${ARGS:+($ARGS)}"
     case "$ARGS" in *--dry-run*) echo "dry run: the wheels will not move" ;; *) echo "THE ROBOT CAN MOVE as soon as seguir.py sees the person" ;; esac
     echo "PC:   cd software/pc && .venv/bin/python seguir.py $IP --ver"
     echo "Log:  software/scripts/v2.sh log      Stop: software/scripts/v2.sh stop"
     ;;
+  traer-nube)
+    # the latest recording (stop robot_core first so the file is complete) into DEST
+    # (default pc/grabaciones); works the same on LABORATORIOS and on the Pi's hotspot
+    DEST=${2:-$HERE/../pc/grabaciones}
+    D=$(ssh -n "$PI" "sync; ls -1d ~/grabaciones_nube/nube_* 2>/dev/null | tail -1")
+    [ -n "$D" ] || { echo "no recordings in ~/grabaciones_nube on the Pi" >&2; exit 1; }
+    # NUBE_ANTES = the latest one before this run (probar.sh): never bring an old run by mistake
+    [ "$D" != "${NUBE_ANTES:-}" ] || { echo "this run recorded no point cloud (latest on the Pi is still $D)" >&2; exit 1; }
+    mkdir -p "$DEST"
+    rsync -a --info=progress2 "${PI}:$D" "$DEST/"
+    echo "point cloud copied to $DEST/$(basename "$D")"
+    ;;
   stop)   ssh -n "$PI" "systemctl --user stop social-nav-v2.target cam-streamer robot-core" && echo "social-nav-v2 stopped" ;;
   status) ssh -n "$PI" "systemctl --user --no-pager status cam-streamer robot-core; systemctl is-active wallens" || true ;;
   log)    ssh -t "$PI" "journalctl -f -n 40 -o cat --user-unit robot-core --user-unit cam-streamer" ;;
-  *)      echo "usage: $0 start [--dry-run] | stop | status | log" >&2; exit 2 ;;
+  *)      echo "usage: $0 start [--dry-run] [--grabar-nube] | stop | status | log | traer-nube [DEST]" >&2; exit 2 ;;
 esac

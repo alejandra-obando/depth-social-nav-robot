@@ -17,6 +17,11 @@ bloqueo por objetos dinámicos. Python puro. Hereda la maniobra de esquina de `N
               el corredor siga ocupado (por cualquier celda) no se reinicia; libre `t_libre` ->
               OBSTACULO_LIBRE {"motivo": "libre"}; ocupado `t_estatico_forzado` -> las celdas del
               corredor pasan a ESTATICAS y OBSTACULO_LIBRE {"motivo": "estatico"}.
+  Tapada     FOLLOW y LOST: si el PC dejó de ver el tag (persona `predicha`, de menos de `edad_tapada`)
+              y hay >= `min_celdas` celdas ocupadas en la línea de vista hacia ella, alguien se metió en
+              medio: OBSTACULO_DINAMICO {"motivo": "tapa_a_la_persona"} y STOP ("Permiso"), en vez de que
+              el PC la dé por perdida y se ponga a buscarla girando. Se libera cuando el PC la vuelve a
+              ver (línea libre `t_libre`); si a los 8 s sigue tapada, se suelta y ya no se espera hasta verla.
   Datos viejos  scan u odometría más viejos que su límite no actualizan la grilla. Parar por eso
               sería demasiado agresivo (freno_lidar y el árbitro ya protegen): no se emiten eventos
               nuevos y se mantiene la salida heredada. En BLOQUEADO_DINAMICO se sigue en STOP, el
@@ -77,6 +82,12 @@ class ParamsNavegacion:
     t_movil: float = 0.4                # [s] ventana mínima para medir su desplazamiento
     d_movil: float = 0.12               # [m] desplazamiento mínimo (el ruido del centroide es menor)
     tam_movil: float = 0.7              # [m] manchas más grandes (paredes, filas de cajas) no se siguen
+    # alguien entre el robot y la persona seguida le tapa el tag: parar y pedir permiso, no buscarla
+    tapar: bool = True
+    edad_tapada: float = 9.0            # [s] predicción más vieja: ya no se sabe dónde está (en el examen
+                                        # a la persona perdida se le pide parar; > t_estatico_forzado)
+    semiancho_vista: float = 0.15       # [m] banda alrededor de la línea robot -> persona
+    margen_vista: float = 0.35          # [m] la banda acaba antes de la persona (sus propias piernas)
     # corredor, en base_link
     frente: float = 0.163               # x del frente del robot
     semiancho: float = 0.153 + 0.08     # huella + margen por lado
@@ -122,6 +133,7 @@ class NavegacionSocial(NavegacionEsquina):
         self._libre: dict[tuple[int, int], float] = {}  # celda -> t_ultima_libre
         self._fue_estatica: dict[tuple[int, int], float] = {}  # celda ESTATICA liberada -> t de liberación
         self._pistas: list[list[tuple[float, float, float]]] = []  # manchas seguidas: [(t, x, y)]
+        self._tapada_liberada = False                   # ya se esperó 8 s a que se quitara el que tapa
         self._t_scan: int | None = None
         self._cor = (0.0, 0.0, 1.0, 0.0)                # origen (x, y) y dirección (cos, sin) en odom
         self._t_bloq: float | None = None
@@ -149,6 +161,14 @@ class NavegacionSocial(NavegacionEsquina):
             return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0))
         if nombre == Estado.BLOQUEADO_DINAMICO:
             return self._bloqueado(odom, estado, t, valido)
+        if nombre in (Estado.FOLLOW, Estado.LOST) and valido and self.g.tapar:
+            p = estado.persona
+            if p is not None and not p.predicha:
+                self._tapada_liberada = False           # la vio otra vez: puede volver a esperarla
+            n = 0 if self._tapada_liberada else self._celdas_tapando(odom, p)
+            if n >= self.g.min_celdas:                  # el PC no la ve y hay algo en medio
+                return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0), eventos=[
+                    Evento(Tipo.OBSTACULO_DINAMICO, {"celdas": n, "motivo": "tapa_a_la_persona"})])
         if nombre in CON_BLOQUEO and valido:
             dinamicas, _ = self._corredor_celdas()
             if dinamicas >= self.g.min_celdas:
@@ -307,7 +327,8 @@ class NavegacionSocial(NavegacionEsquina):
         stop = SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0))
         if valido:
             _, ocupado = self._corredor_celdas()
-            if ocupado:
+            tapada = self._celdas_tapando(odom, estado.persona) >= g.min_celdas
+            if ocupado or tapada:
                 self._t_libre0 = None
             elif self._t_libre0 is None:
                 self._t_libre0 = t
@@ -317,6 +338,8 @@ class NavegacionSocial(NavegacionEsquina):
             return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0),
                                     eventos=[Evento(Tipo.OBSTACULO_LIBRE, {"motivo": "libre"})])
         if t - self._t_bloq >= g.t_estatico_forzado:
+            if self._celdas_tapando(odom, estado.persona) >= g.min_celdas:
+                self._tapada_liberada = True            # sigue tapada tras 8 s: que la busque el PC
             for c, o in self._ocup.items():
                 if self._en_corredor_celda(c):
                     o[1] = ESTATICA
@@ -508,6 +531,25 @@ class NavegacionSocial(NavegacionEsquina):
         dx, dy = (cel[0] + .5) * res - fx, (cel[1] + .5) * res - fy
         u, v = dx * c + dy * s, -dx * s + dy * c
         return 0.0 <= u <= self.g.largo and abs(v) <= self.g.semiancho
+
+    def _celdas_tapando(self, odom: Pose | None, persona) -> int:
+        """Celdas ocupadas (de cualquier clase) en la línea de vista del robot a la persona, si el PC
+        dejó de ver su tag hace poco (`predicha`): alguien se metió en medio. 0 si la ve o no hay a quién."""
+        g = self.g
+        if odom is None or persona is None or not persona.predicha or persona.edad > g.edad_tapada:
+            return 0
+        x0, y0 = odom.x + g.frente * math.cos(odom.yaw), odom.y + g.frente * math.sin(odom.yaw)
+        dx, dy = persona.x - x0, persona.y - y0
+        largo = math.hypot(dx, dy) - g.margen_vista
+        if largo <= 0.0:
+            return 0
+        c, s = dx / (largo + g.margen_vista), dy / (largo + g.margen_vista)
+        n = 0
+        for cel in self._ocup:
+            ex, ey = (cel[0] + .5) * g.celda - x0, (cel[1] + .5) * g.celda - y0
+            u, v = ex * c + ey * s, -ex * s + ey * c
+            n += 0.0 <= u <= largo and abs(v) <= g.semiancho_vista
+        return n
 
     def _corredor_celdas(self) -> tuple[int, bool]:
         """(celdas dinámicas o nuevas en el corredor, hay alguna celda ocupada en el corredor)."""

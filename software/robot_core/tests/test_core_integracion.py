@@ -71,16 +71,8 @@ class Mundo:
             d = math.hypot(dx, dy)
             k = min(0.3 * DT, d) / d if d else 0.0
             self.persona = (self.persona[0] + dx * k, self.persona[1] + dy * k)
-        vx, w, persona = 0.0, 0.0, None
-        if self.persona is not None:
-            persona = Persona(self.persona[0], self.persona[1], 0.0, 0.0, self.edad_persona, "persona_espalda",
-                              self.edad_persona > 0.1)
-            if self.seguir and estado == Estado.FOLLOW and self.edad_persona < 1.0:
-                dx, dy = self.persona[0] - self.x, self.persona[1] - self.y
-                vx = max(0.0, min(0.19, 0.6 * (math.hypot(dx, dy) - 0.9)))
-                w = max(-1.0, min(1.0, 1.4 * _env(math.atan2(dy, dx) - self.yaw)))
+        vx, w, persona, ev = self._pc(estado)
         self.n.recibir_cmd(CmdSeguimiento(vx, w, self.t - 60 * MS, persona), self.t)
-        ev = []
         if estado in (Estado.FOLLOW, Estado.APPROACH) and self.esquina is not None:
             ev.append(Evento(Tipo.ESQUINA_VISTA, {"rol": "esquina_lejana", "x": self.esquina[0],
                                                   "y": self.esquina[1]}))
@@ -98,6 +90,19 @@ class Mundo:
                           self.x, self.y, min([math.hypot(self.x - ox, self.y - oy) for ox, oy in self.objetos],
                                               default=9.9)))
         return s.estado
+
+    def _pc(self, estado):
+        """Lo que manda el PC en este paso: (vx, w, persona, eventos). Aquí un seguidor simple; las
+        pruebas de pc/tests lo cambian por el Seguidor real del PC."""
+        vx, w, persona = 0.0, 0.0, None
+        if self.persona is not None:
+            persona = Persona(self.persona[0], self.persona[1], 0.0, 0.0, self.edad_persona, "persona_espalda",
+                              self.edad_persona > 0.1)
+            if self.seguir and estado == Estado.FOLLOW and self.edad_persona < 1.0:
+                dx, dy = self.persona[0] - self.x, self.persona[1] - self.y
+                vx = max(0.0, min(0.19, 0.6 * (math.hypot(dx, dy) - 0.9)))
+                w = max(-1.0, min(1.0, 1.4 * _env(math.atan2(dy, dx) - self.yaw)))
+        return vx, w, persona, []
 
     def hasta(self, estado, limite=60.0):
         for _ in range(round(limite / DT)):

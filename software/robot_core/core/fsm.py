@@ -91,6 +91,8 @@ REGLAS = (
     Regla(Estado.FOLLOW, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
     Regla(Estado.APPROACH, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
     Regla(Estado.GUIDE, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
+    # alguien entre el robot y la persona le tapa el tag (navegacion_social, "tapa_a_la_persona")
+    Regla(Estado.LOST, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
     Regla(Estado.BLOQUEADO_DINAMICO, Tipo.OBSTACULO_LIBRE, VOLVER),
 )
 

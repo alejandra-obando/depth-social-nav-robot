@@ -71,6 +71,10 @@ class Nucleo:
     def historial_odom(self) -> list[Pose]:
         return list(self._odom)
 
+    @property
+    def ultimo_scan(self) -> Barrido | None:
+        return self._scan
+
     def recibir_scan(self, scan: Barrido) -> None:
         self._scan = scan
 

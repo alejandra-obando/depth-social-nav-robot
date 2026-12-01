@@ -138,7 +138,7 @@ case "${1:-estado}" in
         echo "Waiting for the ROS base (odometry) after its restart, up to 60 s..."
         if ssh -n "wallens@$HOTSPOT_PI" 'source ~/wallens/scripts/ros-env.sh >/dev/null 2>&1
              for _ in $(seq 6); do timeout 10 ros2 topic echo --once odometry/filtered >/dev/null 2>&1 && exit 0; done; exit 1'; then
-          echo "OK: odometry arrives. Ready: software/scripts/probar.sh real <name>"
+          echo "OK: odometry arrives. Ready: software/scripts/probar.sh real <name> [--nube]"
         else
           echo "WARNING: no odometry from the ROS base: the robot will not move. Try: ssh wallens@$HOTSPOT_PI sudo -n systemctl restart wallens" >&2
         fi

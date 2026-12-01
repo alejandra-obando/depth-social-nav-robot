@@ -15,8 +15,10 @@ log = logging.getLogger("robot_core")
 
 
 class Robot:
-    def __init__(self, servidor, voz, camaras=None, nucleo: Nucleo | None = None, registro: str | None = None):
+    def __init__(self, servidor, voz, camaras=None, nucleo: Nucleo | None = None, registro: str | None = None,
+                 nube=None):
         self.servidor, self.voz, self.camaras = servidor, voz, camaras
+        self.nube = nube                   # GrabadorNube o None (grabación de la profundidad para el video)
         self.nucleo = nucleo or Nucleo()
         self._seq = 0
         self._voces = deque(maxlen=8)      # viajan en cada STATE: perder uno no pierde la frase
@@ -38,10 +40,9 @@ class Robot:
                     self.nucleo.recibir_evento(*p.unpack_event(payload), t_rx)
             except p.ProtocoloError as e:
                 log.warning("mensaje invalido del PC: %s", e)
-        if self.camaras is not None:
-            prof = self.camaras.profundidad()
-            if prof is not None:
-                self.nucleo.recibir_profundidad(prof)
+        prof = self.camaras.profundidad() if self.camaras is not None else None
+        if prof is not None:
+            self.nucleo.recibir_profundidad(prof)
 
         salida = self.nucleo.tick(t_ns)
         e = salida.estado
@@ -54,6 +55,8 @@ class Robot:
             self.camaras.seleccionar(*(CAMARA_AJUSTE if afinando else CAMARA[e.fsm.estado]))
         self._seq += 1
         odom = self.nucleo.historial_odom()
+        if self.nube is not None and prof is not None and odom:
+            self.nube.guardar(prof, odom[-1], e.fsm.estado.value, self.nucleo.ultimo_scan)
         self.servidor.publicar(p.pack_state(e, odom, self._seq, self._voces))
         self._anotar(e, odom, t_ns)
         return e.cmd_final.vx, e.cmd_final.w
@@ -62,6 +65,8 @@ class Robot:
         self.servidor.cerrar()
         if self.camaras is not None:
             self.camaras.cerrar()
+        if self.nube is not None:
+            self.nube.cerrar()
         if self._registro:
             self._registro.close()
 

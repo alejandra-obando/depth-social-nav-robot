@@ -33,6 +33,7 @@ class Transeunte:
     paciencia: float = 3.0
     arranque: float | None = None   # waits at `a` until the robot is this close to the middle of a-b:
                                     # then it crosses right in front of the robot
+    una_vez: bool = False           # crosses once and stays at `b` (does not come back)
 
     def __post_init__(self):
         self.pos = (self.a[0] + (self.b[0] - self.a[0]) * self.desfase,
@@ -67,6 +68,8 @@ class Transeunte:
             return
         self.pos = nxt
         if d <= paso:
+            if self.una_vez:
+                self.fases = ()
             self.meta = self.a if self.meta == self.b else self.b
 
 
@@ -230,7 +233,7 @@ ESCENARIOS_PERSONAS = [
     Escenario("persona_cruza_delante_en_la_ida", **_SLALOM,
               transeuntes=[Transeunte((2.9, -1.2), (2.9, 2.5), fases=("ida",), arranque=1.3)]),
     Escenario("persona_cruza_delante_en_la_vuelta", **_SLALOM,
-              transeuntes=[Transeunte((4.7, 1.2), (4.7, -2.5), fases=("vuelta",), arranque=1.3)]),
+              transeuntes=[Transeunte((4.7, 1.0), (4.7, -2.5), fases=("vuelta",), arranque=1.0)]),
     Escenario("persona_pasa_por_el_lado", **_SLALOM,
               transeuntes=[Transeunte((2.9, -2.5), (2.9, 2.5), fases=("ida",))]),
     Escenario("persona_se_para_delante_12s", **_SLALOM,
