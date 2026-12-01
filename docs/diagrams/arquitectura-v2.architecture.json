@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitectura v2 del robot: seguimiento en el PC, navegación en la Pi",
+    "output": "docs/arquitectura-v2.html",
+    "quality_profile": "showcase",
+    "locale": "es",
+    "repository": {
+      "url": "https://github.com/alejandra-obando/depth-social-nav-robot.git",
+      "provider": "github",
+      "revision": "c51aa11edf58329b85579c8661296eb994feac96"
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "d415", "type": "external", "label": "Cámara D415", "sublabel": "frontal: gris + profundidad" },
+    { "id": "c270", "type": "external", "label": "Cámara C270", "sublabel": "trasera: gris (fase 2)" },
+    { "id": "lidar", "type": "external", "label": "LiDAR LD19", "sublabel": "/scan, 360°" },
+    { "id": "streamer", "type": "backend", "label": "cam_streamer (C++)", "sublabel": "único dueño de las cámaras, JPEG", "tag": "Pi",
+      "sources": [{ "path": "software/cam_streamer/main.cpp", "line": 604, "end_line": 670, "label": "main" }] },
+    { "id": "ros", "type": "backend", "label": "Adaptador ROS", "sublabel": "scan, odom → núcleo; cmd_vel", "tag": "robot_core",
+      "sources": [{ "path": "software/robot_core/adaptador_ros.py", "line": 32, "end_line": 72, "label": "NodoRobot" }] },
+    { "id": "servidor", "type": "backend", "label": "Servidor de control", "sublabel": "TCP 5601: STATE / CMD / EVENT", "tag": "robot_core",
+      "sources": [{ "path": "software/robot_core/servidor.py", "line": 22, "end_line": 125, "label": "ServidorControl" }] },
+    { "id": "navegacion", "type": "backend", "label": "Navegación", "sublabel": "grilla LiDAR, bloqueo dinámico, VFH, maniobra", "tag": "core",
+      "sources": [{ "path": "software/robot_core/core/navegacion_social.py", "line": 91, "end_line": 384, "label": "NavegacionSocial" },
+                  { "path": "software/robot_core/core/maniobra.py", "line": 60, "end_line": 207, "label": "NavegacionEsquina" },
+                  { "path": "software/robot_core/core/navegacion.py", "line": 47, "end_line": 68, "label": "contrato SalidaNavegacion" }] },
+    { "id": "fsm", "type": "backend", "label": "Máquina de estados", "sublabel": "tabla de reglas por eventos", "tag": "core",
+      "sources": [{ "path": "software/robot_core/core/fsm.py", "line": 112, "end_line": 194, "label": "FSM" },
+                  { "path": "software/robot_core/core/estado.py", "line": 12, "end_line": 57, "label": "estados y autoridad" }] },
+    { "id": "arbitro", "type": "security", "label": "Árbitro", "sublabel": "1. seguridad  2. misión → (vx, ω)", "tag": "core",
+      "sources": [{ "path": "software/robot_core/core/arbitro.py", "line": 49, "end_line": 95, "label": "arbitrar" },
+                  { "path": "software/robot_core/core/nucleo.py", "line": 104, "end_line": 149, "label": "Nucleo.tick (20 Hz)" }] },
+    { "id": "wallens", "type": "backend", "label": "Base wallens", "sublabel": "freno_lidar, EKF, driver", "tag": "Pi · servicio" },
+    { "id": "receptor", "type": "backend", "label": "Receptor de video", "sublabel": "solo el último cuadro", "tag": "PC",
+      "sources": [{ "path": "software/pc/receptor_video.py", "line": 50, "end_line": 177, "label": "ReceptorVideo" }] },
+    { "id": "seguimiento", "type": "backend", "label": "Seguimiento (seguir.py)", "sublabel": "AprilTag, Kalman, FOLLOW / LOST", "tag": "PC",
+      "sources": [{ "path": "software/pc/seguir.py", "line": 30, "end_line": 56, "label": "Pipeline" },
+                  { "path": "software/pc/seguimiento.py", "line": 118, "end_line": 300, "label": "control, búsqueda, vigías" },
+                  { "path": "software/pc/tags.yaml", "line": 1, "end_line": 8, "label": "tags por rol" }] },
+    { "id": "cliente", "type": "backend", "label": "Cliente de control", "sublabel": "manda CMD y EVENT, recibe STATE", "tag": "PC",
+      "sources": [{ "path": "software/pc/cliente_control.py", "line": 18, "end_line": 112, "label": "ClienteControl" }] },
+    { "id": "voz", "type": "frontend", "label": "Voz en el PC", "sublabel": "las frases suenan aquí, no en el robot", "tag": "PC",
+      "sources": [{ "path": "software/pc/voz_pc.py", "line": 48, "end_line": 66, "label": "VozPC" }] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Raspberry Pi 4", "wraps": ["streamer", "ros", "servidor", "navegacion", "fsm", "arbitro", "wallens"] },
+    { "kind": "region", "label": "robot_core (Python, un proceso)", "wraps": ["ros", "servidor", "navegacion", "fsm", "arbitro"] },
+    { "kind": "security-group", "label": "core/: un tick a 20 Hz, sin ROS", "wraps": ["navegacion", "fsm", "arbitro"] },
+    { "kind": "region", "label": "PC: seguimiento", "wraps": ["receptor", "seguimiento", "cliente", "voz"] }
+  ],
+  "connections": [
+    { "id": "d415-img", "from": "d415", "to": "streamer", "label": "gris + profundidad" },
+    { "id": "c270-img", "from": "c270", "to": "streamer", "label": "gris (V4L2)" },
+    { "id": "frame", "from": "streamer", "to": "receptor", "label": "FRAME JPEG · TCP 5600", "variant": "emphasis" },
+    { "id": "cuadro", "from": "receptor", "to": "seguimiento", "label": "último cuadro" },
+    { "id": "salida-pc", "from": "seguimiento", "to": "cliente", "label": "(vx, ω) + eventos" },
+    { "id": "cmd", "from": "cliente", "to": "servidor", "label": "CMD / EVENT · TCP 5601", "variant": "emphasis" },
+    { "id": "state", "from": "servidor", "to": "cliente", "label": "STATE 20 Hz + odometría", "variant": "dashed" },
+    { "id": "frases", "from": "cliente", "to": "voz", "label": "frases del STATE" },
+    { "id": "scan-freno", "from": "lidar", "to": "wallens", "label": "/scan (freno)" },
+    { "id": "scan", "from": "lidar", "to": "ros", "label": "/scan" },
+    { "id": "odom", "from": "wallens", "to": "ros", "label": "/odometry/filtered" },
+    { "id": "sensores", "from": "ros", "to": "navegacion", "label": "barrido + pose" },
+    { "id": "prof", "from": "streamer", "to": "navegacion", "label": "profundidad · socket Unix" },
+    { "id": "eventos-pc", "from": "servidor", "to": "fsm", "label": "EVENT de seguimiento" },
+    { "id": "cmd-seg", "from": "servidor", "to": "arbitro", "label": "CMD de seguimiento" },
+    { "id": "eventos-nav", "from": "navegacion", "to": "fsm", "label": "eventos (ganan)" },
+    { "id": "modo", "from": "navegacion", "to": "arbitro", "label": "modo + cmd", "variant": "emphasis" },
+    { "id": "autoridad", "from": "fsm", "to": "arbitro", "label": "quién manda" },
+    { "id": "cam-select", "from": "fsm", "to": "streamer", "label": "CAM_SELECT", "variant": "dashed" },
+    { "id": "final", "from": "arbitro", "to": "ros", "label": "(vx, ω) final" },
+    { "id": "cmd-vel", "from": "ros", "to": "wallens", "label": "/cmd_vel", "variant": "emphasis" }
+  ],
+  "cards": [
+    { "dot": "violet", "title": "Máquina de estados (core/fsm.py)", "items": [
+      "Fase 1: FOLLOW, LOST, APPROACH, SIGNAL",
+      "Fase 2: TURN_AROUND, WAIT_PERSON, GUIDE, DONE",
+      "BLOQUEADO_DINAMICO: espera a que se despeje y vuelve al estado previo",
+      "APPROACH_BLOCKED: declarado, sin reglas todavía",
+      "Los módulos emiten eventos; solo la FSM cambia el estado (navegación gana)"] },
+    { "dot": "rose", "title": "Árbitro: dos capas (core/arbitro.py)", "items": [
+      "1. Seguridad, siempre: PASS, LIMIT (v_max), STOP u OVERRIDE (cmd de navegación)",
+      "2. Misión: FOLLOW y LOST → seguimiento; SIGNAL y DONE → quieto; el resto → navegación",
+      "Para si no hay CMD del PC en 300 ms, navegación calla 300 ms u odometría > 500 ms",
+      "Satura a 0,19 m/s y 1 rad/s; luego freno_lidar en la base"] },
+    { "dot": "emerald", "title": "Navegación (Alejandra y María Alejandra)", "items": [
+      "Grilla LiDAR de 0,10 m: celdas dinámicas (se mueven) y estáticas",
+      "Obstáculo dinámico en el corredor → STOP y BLOQUEADO_DINAMICO (libre 0,5 s o 8 s → estático)",
+      "Obstáculo estático → rodeo con VFH (FOLLOW, APPROACH, GUIDE)",
+      "maniobra.py: llegar a la esquina, dar la vuelta, volver por la misma ruta",
+      "Pendiente: obstáculos pequeños con la profundidad de la D415 y APPROACH_BLOCKED"] },
+    { "dot": "cyan", "title": "Seguimiento en el PC (Sebastián)", "items": [
+      "Tags por rol en pc/tags.yaml: espalda 0 y 4, pecho 1 y 5, esquina lejana 6, esquina de inicio 3",
+      "Kalman de la persona en odom; centro entre las dos piernas",
+      "FOLLOW a 0,9 m; LOST: avanza 1,5 s, luego para y busca girando",
+      "Fase 2: solo vigila a la persona detrás (C270)"] },
+    { "dot": "amber", "title": "Cómo se arranca", "items": [
+      "PC: software/scripts/deploy.sh (compila cam_streamer en la Pi)",
+      "PC: software/scripts/v2.sh start [--dry-run] (cam_streamer + robot_core)",
+      "PC: cd software/pc && .venv/bin/python seguir.py <ip_pi> --ver --voz",
+      "Pruebas sin robot: cd software && pc/.venv/bin/python -m pytest"] }
+  ]
+}
