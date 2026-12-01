@@ -3,7 +3,7 @@
 # ~/social_nav on the Pi (only what changed; what is deleted here is deleted there),
 # builds the four packages and, if social-nav is running, restarts it.  Then the v2
 # (docs/arquitectura_v2.md): builds cam_streamer, installs the user services of
-# systemd/user and makes the missing voice phrases of robot_core.
+# systemd/user.
 # Usage: software/scripts/deploy.sh [--no-tests] [--solo-v2]
 #   --solo-v2  copies and builds only robot_core, cam_streamer and the user services:
 #              the v1 (src/, kept as a backup) is not touched.
@@ -63,8 +63,8 @@ echo "== cam_streamer (cmake)"
 ssh -n "$PI" "source /opt/ros/jazzy/setup.bash; cd ~/social_nav && cmake -S cam_streamer -B build/cam_streamer -DCMAKE_BUILD_TYPE=Release > /tmp/cam_streamer_build.log 2>&1 && cmake --build build/cam_streamer -j4 >> /tmp/cam_streamer_build.log 2>&1; c=\$?; tail -3 /tmp/cam_streamer_build.log; exit \$c" \
   || { echo "cam_streamer build failed (ssh $PI cat /tmp/cam_streamer_build.log)"; exit 1; }
 
-echo "== social-nav-v2 (user services and voice)"
-ssh -n "$PI" "mkdir -p ~/.config/systemd/user && cp ~/social_nav/systemd/user/* ~/.config/systemd/user/ && systemctl --user daemon-reload && cd ~/social_nav && python3 -m robot_core.voz"
+echo "== social-nav-v2 (user services)"
+ssh -n "$PI" "mkdir -p ~/.config/systemd/user && cp ~/social_nav/systemd/user/* ~/.config/systemd/user/ && systemctl --user daemon-reload"
 if ssh -n "$PI" "systemctl --user is-active -q robot-core || systemctl --user is-active -q cam-streamer"; then
   echo "  social-nav-v2 is running with the old version: software/scripts/v2.sh start [--dry-run] restarts it"
 fi

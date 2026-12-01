@@ -3,9 +3,9 @@
 PARA ALEJANDRA Y MARÍA ALEJANDRA: reemplacen lo que devuelve `crear_navegacion()` por su clase
 (puede vivir en otro archivo de core/). Con eso basta: el núcleo ya llama a `tick` a 20 Hz,
 aplica el modo en el árbitro y entrega los eventos a la FSM.
-Hoy devuelve `NavegacionSocial` (core/navegacion_social.py: grilla LiDAR y bloqueo dinámico), que
-hereda `NavegacionEsquina` (core/maniobra.py: llegar a la esquina y darse la vuelta). Evasión y
-GUIDE están en esa clase (paso 2 y 3).
+Hoy devuelve `NavegacionSocial` (core/navegacion_social.py: grilla LiDAR, bloqueo dinámico y
+evasión VFH), que hereda `NavegacionEsquina` (core/maniobra.py: llegar a la esquina, darse la vuelta
+y recorrer al revés la ruta de la fase 1 en GUIDE).
 
   - `scan`: `Barrido` más reciente del LD19 (marco base_laser: x 0.089 m, yaw -90°) o None.
   - `obstaculos_profundidad`: `Profundidad` más reciente de la D415 (Z16 crudo) o None.
@@ -52,6 +52,12 @@ class SalidaNavegacion:
 
 
 class Navegacion:
+    afinando = False      # en GUIDE: pide la cámara delantera a más fps para buscar el tag de llegada
+
+    def acepta(self, evento: Evento, estado: EstadoGlobal) -> bool:
+        """False para ignorar un evento de seguimiento (el núcleo no lo anota ni lo pasa a la FSM)."""
+        return True
+
     def tick(self, scan: Barrido | None, obstaculos_profundidad: Profundidad | None,
              odom: Pose | None, estado: EstadoGlobal) -> SalidaNavegacion:
         raise NotImplementedError

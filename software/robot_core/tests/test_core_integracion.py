@@ -124,80 +124,60 @@ class Mundo:
 CHOQUE = RADIO_OBJ + 0.153
 
 
-def test_recorrido_completo_con_obstaculos_en_ida_y_vuelta():
+def test_recorrido_completo_con_columna_en_la_ida_la_vuelta_pasa_por_el_rodeo():
     m = Mundo(objetos=[(1.2, 0.05)], esquina=(2.6, 0.0), persona=(-0.7, 0.0))
     m.sigue_atras = m.detras = True
-    m.hasta(Estado.DONE, 200.0)
+    m.hasta(Estado.DONE, 250.0)
     assert [e for e in m.estados() if e != Estado.BLOQUEADO_DINAMICO] == [
         Estado.APPROACH, Estado.SIGNAL, Estado.TURN_AROUND, Estado.WAIT_PERSON, Estado.GUIDE, Estado.DONE]
     assert min(h[7] for h in m.hist) > CHOQUE
-    assert math.hypot(m.x, m.y) < 0.3 and m.voces[-1] == "fin"
+    assert math.hypot(m.x, m.y) < 0.3 and m.voces[-1] == "llegamos"
+    assert m.voces.count("sigueme") == 1
+    ida = [h for h in m.hist if h[0] == Estado.APPROACH]
+    vuelta = [h for h in m.hist if h[0] == Estado.GUIDE]
+    assert max(abs(h[6]) for h in ida) > 0.2                       # rodeó la columna
+    assert max(abs(h[6]) for h in vuelta) > 0.2                    # y la vuelta repite el rodeo
+    assert not any(h[3] == "OVERRIDE" for h in vuelta)             # sin VFH: la ruta ya lo evita
     quieto = (m.x, m.y, m.yaw)
     m.correr(3.0)
     assert (m.x, m.y, m.yaw) == quieto and m.n.estado.fsm.estado == Estado.DONE
-    assert max(h[1] for h in m.hist) <= 0.15 + 1e-9 and max(abs(h[2]) for h in m.hist) <= 0.5 + 1e-9
+    assert max(h[1] for h in vuelta) <= 0.15 + 1e-9 and max(abs(h[2]) for h in m.hist) <= 0.5 + 1e-9
 
 
-def test_guide_rodea_un_estatico_llega_y_emite_inicio_alcanzado():
-    m = Mundo(Estado.GUIDE, pose=(2.5, 0.0, math.pi), objetos=[(1.2, 0.0)], inicio=(0.0, 0.0), persona=(3.2, 0.0))
+def _vuelta_con_ruta(**kw):
+    """GUIDE desde (2.5, 0) mirando al inicio (0, 0), con la ruta recta de la fase 1 ya guardada."""
+    m = Mundo(Estado.GUIDE, pose=(2.5, 0.0, math.pi), persona=(3.2, 0.0), **kw)
     m.sigue_atras = True
-    e = m.hasta(Estado.DONE, 90.0)
-    assert math.hypot(m.x, m.y) < 0.3 and m.voces == ["fin"]       # sin "sigueme": entró directo
+    m.n.navegacion.ruta = [(0.2 * k, 0.0) for k in range(14)]
+    return m
+
+
+def test_guide_con_estatico_nuevo_en_la_ruta_de_vuelta_lo_rodea_y_vuelve_a_la_ruta():
+    m = _vuelta_con_ruta()
+    m.correr(5.0)                                                  # ya va por la ruta
+    assert m.x < 2.2
+    m.objetos = [(0.8, 0.0)]                                       # aparece más adelante, fuera del corredor
+    m.hasta(Estado.DONE, 120.0)
     assert min(h[7] for h in m.hist) > CHOQUE
-    assert max(abs(h[6]) for h in m.hist) > 0.2                    # se desvió del camino recto
-    assert max(h[1] for h in m.hist) <= 0.15 + 1e-9 and e.cmd_final.vx == 0
+    assert max(abs(h[6]) for h in m.hist) > 0.2                    # se desvió de la ruta
+    assert math.hypot(m.x, m.y) < 0.3 and m.voces[-1] == "llegamos"   # volvió a la ruta y llegó al inicio
+    assert "sigueme" not in m.voces and max(h[1] for h in m.hist) <= 0.15 + 1e-9
 
 
-def test_guide_sin_tag_de_inicio_usa_donde_arranco_el_robot():
-    m = Mundo(pose=(0.0, 0.0, 0.0), persona=(-0.7, 0.0))
-    m.correr(0.2)                                  # fija el origen
-    m.n.fsm.estado = Estado.GUIDE
-    m.x, m.y, m.yaw = 1.5, 0.3, math.pi
-    m.persona = (2.2, 0.3)
-    m.sigue_atras = True
-    m.hasta(Estado.DONE, 60.0)
-    assert math.hypot(m.x, m.y) < 0.3
-
-
-def test_guide_con_la_persona_lejos_se_detiene_y_reanuda_a_menos_de_1_m():
-    m = Mundo(Estado.GUIDE, pose=(2.5, 0.0, math.pi), inicio=(0.0, 0.0), persona=(3.2, 0.0))
-    m.correr(1.0)
-    assert m.x < 2.45                                              # normal a 0.7 m: avanza
-    m.persona = (m.x + 1.5, m.y)                                   # > 1.3 m
-    m.correr(1.0)
+def test_guide_con_objeto_dinamico_en_la_ruta_espera_y_sigue_sin_decir_sigueme():
+    m = _vuelta_con_ruta()
+    m.correr(3.0)
     x = m.x
+    m.objetos = [(m.x - 0.55, 0.0)]                                # aparece dentro del corredor
+    m.correr(1.5)
+    assert m.n.estado.fsm.estado == Estado.BLOQUEADO_DINAMICO
+    parado = m.x
+    m.correr(1.0)
+    assert m.x == parado and parado < x
+    m.objetos = []                                                 # se va
     m.correr(2.0)
-    assert m.x == x and m.hist[-1][3] == "STOP"
-    m.persona = (m.x + 1.15, m.y)                                  # 1.0-1.3: sigue parada (histéresis)
-    m.correr(1.0)
-    assert m.x == x
-    m.persona = (m.x + 0.9, m.y)
-    m.correr(1.0)
-    assert m.x < x - 0.05
-
-
-def test_guide_con_la_persona_a_1_15_m_limita_a_0_06():
-    m = Mundo(Estado.GUIDE, pose=(2.5, 0.0, math.pi), inicio=(0.0, 0.0), persona=(3.2, 0.0))
-    m.correr(1.0)                                                  # a 0.7 m: reanuda
-    for _ in range(round(2.0 / DT)):
-        m.persona = (m.x + 1.15, m.y)
-        m.paso()
-    v = [h[1] for h in m.hist[-20:]]
-    assert 0.0 < max(v) <= 0.06 + 1e-9 and m.hist[-1][4].value == "LIMIT"
-    for _ in range(round(2.0 / DT)):
-        m.persona = (m.x + 0.8, m.y)
-        m.paso()
-    assert max(h[1] for h in m.hist[-20:]) > 0.1
-
-
-def test_guide_con_la_persona_perdida_se_detiene():
-    m = Mundo(Estado.GUIDE, pose=(2.5, 0.0, math.pi), inicio=(0.0, 0.0), persona=(3.2, 0.0))
-    m.correr(1.0)
-    m.persona = None
-    m.correr(1.0)                                                  # caduca a los 0.5 s
-    x = m.x
-    m.correr(2.0)
-    assert m.x == x and m.n.estado.fsm.estado == Estado.GUIDE
+    assert m.n.estado.fsm.estado == Estado.GUIDE and m.x < parado - 0.05
+    assert "sigueme" not in m.voces and m.voces.count("permiso") == 1
 
 
 def test_guide_ignora_los_eventos_de_seguimiento():

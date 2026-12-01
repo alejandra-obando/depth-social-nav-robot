@@ -27,11 +27,11 @@ Evasión VFH (paso 2). Se usa `core/vfh.py` con las celdas ocupadas en base_link
               Sin persona fresca no hay OVERRIDE.
   APPROACH    igual, con el corredor hacia la esquina; el cmd de VFH reemplaza al de la maniobra
               heredada (no durante los 5 s de espera ni si hay un evento de llegada).
-GUIDE (paso 3). go-to-goal con VFH hasta la esquina de inicio (`estado.esquinas.inicio`; si el PC no la
-              avisó, la pose donde arrancó el robot) a `v_guia`; a menos de `llegada_inicio` emite
-              INICIO_ALCANZADO y STOP. La persona va detrás: distancia d robot-persona (fresca):
-              d < `guia_cerca` normal, hasta `guia_lejos` LIMIT a `v_limite`, más lejos o persona
-              no fresca -> STOP hasta d < `guia_cerca` (histéresis). Sin datos válidos: STOP.
+  GUIDE       la ruta al revés es de `NavegacionEsquina._guiar` (core/maniobra.py). Si hay >=
+              `min_celdas` celdas ESTATICAS en el corredor hacia el punto de la ruta que persigue
+              (`_mira`), VFH hacia ese punto a `v_guia` de la maniobra (modo PASS) hasta `t_libre_evasion` con el
+              corredor libre; entonces vuelve el cmd de la ruta. No hay VFH mientras `afinando` (tag
+              de llegada) ni si hay evento de llegada; sí bloqueo dinámico y STOP.
 DONE          STOP.
 
 Pendiente: barrido virtual de profundidad en `_rayos`.
@@ -75,18 +75,14 @@ class ParamsNavegacion:
     edad_scan: float = 0.3
     edad_odom: float = 0.5
     edad_persona: float = 0.5
-    # evasión VFH (FOLLOW, APPROACH)
+    # evasión VFH (FOLLOW, APPROACH, GUIDE)
     margen_vfh: float = 0.10            # [m] holgura sobre el radio del robot
     v_evasion: float = 0.12             # [m/s]
     t_libre_evasion: float = 0.5        # [s] corredor sin estáticas para volver a PASS
     d_persona_min: float = 0.6          # [m] FOLLOW con VFH no se acerca más a la persona
+    fuera_ruta: float = 0.25            # [m] GUIDE más lejos de la ruta que esto: se saltan los puntos pasados
+    mira_vfh: float = 1.0               # [m] GUIDE: VFH apunta a un punto de la ruta al menos así de lejos
     giro_adelante: float = 0.4          # [rad] más desviado que esto: solo gira
-    # GUIDE
-    v_guia: float = 0.15                # [m/s]
-    llegada_inicio: float = 0.3         # [m] a la meta -> INICIO_ALCANZADO
-    guia_cerca: float = 1.0             # [m] persona más cerca: velocidad normal (y reanuda tras parar)
-    guia_lejos: float = 1.3             # [m] persona más lejos: STOP
-    v_limite: float = 0.06              # [m/s] entre guia_cerca y guia_lejos
 
 
 class NavegacionSocial(NavegacionEsquina):
@@ -103,8 +99,6 @@ class NavegacionSocial(NavegacionEsquina):
         self.vfh = VFH(radio=params.frente, margen=params.margen_vfh)
         self._evadiendo = False
         self._t_sin_est: float | None = None
-        self._guia_parada = True
-        self._origen: tuple[float, float] | None = None   # pose del primer odom: meta de GUIDE si no hay tag
 
     # ------------------------------------------------------------------ tick
     def tick(self, scan, obstaculos_profundidad, odom: Pose | None, estado: EstadoGlobal) -> SalidaNavegacion:
@@ -112,14 +106,10 @@ class NavegacionSocial(NavegacionEsquina):
         nombre = estado.fsm.estado
         t = estado.t_ns / 1e9
         valido = self._actualizar(scan, obstaculos_profundidad, odom, estado, t)
-        if self._origen is None and odom is not None:
-            self._origen = (odom.x, odom.y)
         if nombre != Estado.BLOQUEADO_DINAMICO:
             self._t_bloq = self._t_libre0 = None
-        if nombre not in (Estado.FOLLOW, Estado.APPROACH):
+        if nombre not in CON_BLOQUEO:
             self._evadiendo, self._t_sin_est = False, None
-        if nombre not in (Estado.GUIDE, Estado.BLOQUEADO_DINAMICO):
-            self._guia_parada = True
         if nombre == Estado.DONE:
             return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0))
         if nombre == Estado.BLOQUEADO_DINAMICO:
@@ -129,32 +119,42 @@ class NavegacionSocial(NavegacionEsquina):
             if dinamicas >= self.g.min_celdas:
                 return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0),
                                         eventos=[Evento(Tipo.OBSTACULO_DINAMICO, {"celdas": dinamicas})])
-        if nombre == Estado.GUIDE:
-            return self._guiar(odom, estado, valido)
-        if nombre in (Estado.FOLLOW, Estado.APPROACH) and valido and not estado.fsm.congelado:
+        if nombre in CON_BLOQUEO and valido and not estado.fsm.congelado:
             return self._evadir(salida, odom, estado, t)
         return salida
 
-    # ------------------------------------------------------------------ evasión (FOLLOW, APPROACH)
+    # ------------------------------------------------------------------ evasión (FOLLOW, APPROACH, GUIDE)
     def _evadir(self, salida: SalidaNavegacion, odom: Pose, estado: EstadoGlobal, t: float) -> SalidaNavegacion:
         g = self.g
-        follow = estado.fsm.estado == Estado.FOLLOW
-        if follow:
+        nombre = estado.fsm.estado
+        follow, guia = nombre == Estado.FOLLOW, nombre == Estado.GUIDE
+        v_tope = self.p.v_guia if guia else g.v_evasion
+        if guia:                                        # persigue el punto de la ruta de vuelta
+            if salida.eventos or self.afinando or self._mira is None:
+                self._evadiendo, self._t_sin_est = False, None
+                return salida
+            self._rebasar(odom)
+            objetivo = self._adelante(odom)
+            restante = math.hypot(objetivo[0] - odom.x, objetivo[1] - odom.y)
+            # aunque esté de espaldas a la meta; y hacia `_mira`, que es adonde irá la maniobra al soltar
+            cors = (self._corredor_hacia(odom, objetivo, math.pi), self._corredor_hacia(odom, self._mira, math.pi))
+        elif follow:
             p = estado.persona
             objetivo = (p.x, p.y) if p is not None and p.edad <= g.edad_persona else None
             restante = None if objetivo is None else math.hypot(objetivo[0] - odom.x, objetivo[1] - odom.y) - g.d_persona_min
-            cor = self._cor
+            cors = (self._cor,)
         else:
             if salida.eventos or not self._espero:      # llegó o espera: la maniobra manda
                 self._evadiendo, self._t_sin_est = False, None
                 return salida
             objetivo = self._meta(estado)
             restante = None if objetivo is None else math.hypot(objetivo[0] - odom.x, objetivo[1] - odom.y) - self.p.distancia
-            cor = self._corredor_hacia(odom, objetivo)
+            cors = (self._corredor_hacia(odom, objetivo),)
         if objetivo is None:
             self._evadiendo, self._t_sin_est = False, None
             return salida
-        hay = sum(o[1] == ESTATICA and self._en_corredor_celda(c, cor) for c, o in self._ocup.items()) >= g.min_celdas
+        hay = any(sum(o[1] == ESTATICA and self._en_corredor_celda(c, cor) for c, o in self._ocup.items())
+                  >= g.min_celdas for cor in cors)
         if hay:
             self._evadiendo, self._t_sin_est = True, None
         elif self._evadiendo:
@@ -164,10 +164,33 @@ class NavegacionSocial(NavegacionEsquina):
         if not self._evadiendo:
             self.vfh.reiniciar()
             return salida
-        cmd = self._cmd_vfh(odom, objetivo, restante, g.v_evasion)
+        cmd = self._cmd_vfh(odom, objetivo, restante, v_tope)
         if cmd is None:
             return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0))
         return SalidaNavegacion(Modo.OVERRIDE if follow else Modo.PASS, cmd=cmd)
+
+    def _rebasar(self, odom: Pose) -> None:
+        """Con el rodeo el robot queda a más de `mira` de los puntos de la ruta que pasó de lado y la
+        maniobra no los da por alcanzados: se saltan los que ya quedaron atrás (proyección sobre el
+        tramo), solo si está evadiendo o a más de `fuera_ruta` de la ruta."""
+        ruta, aqui = self.ruta, (odom.x, odom.y)
+        if self._i is None or not (self._evadiendo or min(math.dist(aqui, q) for q in ruta) > self.g.fuera_ruta):
+            return
+        while self._i > 0:
+            ax, ay = ruta[self._i]
+            bx, by = ruta[self._i - 1]
+            if (aqui[0] - ax) * (bx - ax) + (aqui[1] - ay) * (by - ay) <= 0.0:
+                break
+            self._i -= 1
+        self._mira = ruta[self._i]
+
+    def _adelante(self, odom: Pose) -> tuple[float, float]:
+        """Punto de la ruta que sigue al `_mira` y está a `mira_vfh` o más del robot (o el inicio): meta
+        de VFH. Apuntar al `_mira`, pegado al obstáculo, hace que el rodeo oscile con la maniobra."""
+        j = self._i
+        while j > 0 and math.dist((odom.x, odom.y), self.ruta[j]) < self.g.mira_vfh:
+            j -= 1
+        return self.ruta[j]
 
     def _cmd_vfh(self, odom: Pose, objetivo, restante: float, v_tope: float) -> tuple[float, float] | None:
         """go-to-goal con VFH hacia `objetivo` (x, y en odom). None si no hay hueco."""
@@ -191,33 +214,6 @@ class NavegacionSocial(NavegacionEsquina):
         elif abs(direccion) > 0.1:
             w = math.copysign(max(abs(w), p.w_min), w)
         return (v, w)
-
-    # ------------------------------------------------------------------ GUIDE
-    def _guiar(self, odom: Pose | None, estado: EstadoGlobal, valido: bool) -> SalidaNavegacion:
-        g = self.g
-        parar = SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0))
-        meta = estado.esquinas.inicio or self._origen
-        if odom is None or meta is None or estado.fsm.congelado:
-            return parar
-        falta = math.hypot(meta[0] - odom.x, meta[1] - odom.y)
-        if falta < g.llegada_inicio:
-            return SalidaNavegacion(Modo.STOP, cmd=(0.0, 0.0), eventos=[Evento(Tipo.INICIO_ALCANZADO)])
-        if not valido:
-            return parar
-        p = estado.persona
-        d = math.hypot(p.x - odom.x, p.y - odom.y) if p is not None and p.edad <= g.edad_persona else None
-        if d is None or d > g.guia_lejos:
-            self._guia_parada = True
-        elif d < g.guia_cerca:
-            self._guia_parada = False
-        if self._guia_parada:
-            return parar
-        cmd = self._cmd_vfh(odom, meta, falta - g.llegada_inicio, g.v_guia)
-        if cmd is None:
-            return parar
-        if d >= g.guia_cerca:
-            return SalidaNavegacion(Modo.LIMIT, v_max=g.v_limite, cmd=cmd)
-        return SalidaNavegacion(Modo.PASS, cmd=cmd)
 
     def _bloqueado(self, odom, estado, t: float, valido: bool) -> SalidaNavegacion:
         g = self.g
@@ -356,11 +352,13 @@ class NavegacionSocial(NavegacionEsquina):
         self._cor = (odom.x + g.frente * math.cos(odom.yaw), odom.y + g.frente * math.sin(odom.yaw),
                      math.cos(d), math.sin(d))
 
-    def _corredor_hacia(self, odom: Pose, objetivo) -> tuple[float, float, float, float]:
-        """Corredor como `_cor`, apuntando hacia `objetivo` (x, y en odom)."""
+    def _corredor_hacia(self, odom: Pose, objetivo, giro_max: float | None = None) -> tuple[float, float, float, float]:
+        """Corredor como `_cor`, apuntando hacia `objetivo` (x, y en odom), como mucho `giro_max`
+        (por defecto `giro_max_corredor`) respecto al frente del robot."""
         g = self.g
+        giro_max = g.giro_max_corredor if giro_max is None else giro_max
         ang = math.atan2(objetivo[1] - odom.y, objetivo[0] - odom.x) - odom.yaw
-        ang = max(-g.giro_max_corredor, min(g.giro_max_corredor, math.atan2(math.sin(ang), math.cos(ang))))
+        ang = max(-giro_max, min(giro_max, math.atan2(math.sin(ang), math.cos(ang))))
         d = odom.yaw + ang
         return (odom.x + g.frente * math.cos(odom.yaw), odom.y + g.frente * math.sin(odom.yaw),
                 math.cos(d), math.sin(d))

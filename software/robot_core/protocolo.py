@@ -93,7 +93,7 @@ def _entero(d: dict, clave: str) -> int:
     return v
 
 
-def estado_a_dict(e: EstadoGlobal, odom: list[Pose], seq: int) -> dict:
+def estado_a_dict(e: EstadoGlobal, odom: list[Pose], seq: int, voces=()) -> dict:
     return {
         "v": VERSION, "seq": seq, "t_ns": e.t_ns,
         "fsm": {"estado": e.fsm.estado.value,
@@ -106,11 +106,13 @@ def estado_a_dict(e: EstadoGlobal, odom: list[Pose], seq: int) -> dict:
         "salud": asdict(e.salud),
         "cmd_final": asdict(e.cmd_final),
         "odom": [[p.t_ns, round(p.x, 4), round(p.y, 4), round(p.yaw, 5)] for p in odom],
+        # Últimas frases de la FSM como [número, nombre], para que el PC pueda decirlas.
+        "voces": [list(v) for v in voces],
     }
 
 
-def pack_state(e: EstadoGlobal, odom: list[Pose], seq: int) -> bytes:
-    return pack_mensaje(STATE, _json(estado_a_dict(e, odom, seq)))
+def pack_state(e: EstadoGlobal, odom: list[Pose], seq: int, voces=()) -> bytes:
+    return pack_mensaje(STATE, _json(estado_a_dict(e, odom, seq, voces)))
 
 
 def unpack_cmd(payload: bytes) -> CmdSeguimiento:

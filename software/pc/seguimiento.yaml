@@ -2,14 +2,6 @@
 # Cámara D415 respecto a base_link (centro del eje de las ruedas): x adelante, y izquierda [m];
 # yaw + izquierda, pitch + arriba [rad]. POR MEDIR (valores tomados de social_nav.yaml, marcados MEASURE).
 camara_d415: {x: 0.163, y: 0.0, yaw: 0.0, pitch: 0.007}
-# Cámara trasera C270 (social_nav.yaml rear_camera): mira hacia atrás (yaw pi) e inclinada 0.82 rad hacia ARRIBA.
-camara_c270: {x: -0.147, y: 0.0, yaw: 3.14159, pitch: 0.82, escala: 1.6}   # calibracion/20261130_194216: 1.5 m -> 0.93, 2.0 -> 1.25 (x1.6)
-
-# GUIDE: persona detrás vista por la C270 (tag del pecho), en odom para navegación.
-guia:
-  suavizado: 0.5           # peso de la medida nueva (1 = último valor)
-  salto: 0.4               # [m] más lejos que esto de la anterior: no se suaviza
-  memoria_s: 0.5           # [s] la anterior deja de valer para suavizar
 
 deteccion:
   margen_min: 30.0         # decision_margin mínimo (calibracion/20261130_18*: 30.4 a 32.8)
@@ -49,9 +41,14 @@ seguimiento:
 # Maniobra de la esquina: lo que el PC avisa al robot (las velocidades y los 0.5 m están en
 # robot_core/core/maniobra.py).
 esquina:
-  roles: [esquina_inicio, esquina_lejana]   # para el parcial completo dejar solo esquina_lejana
-  activar: 1.8             # [m] desde el centro del robot: más cerca, empieza a ir hacia el tag
+  # Cualquiera sirve en las dos esquinas: el robot toma por tag de llegada el que esté a menos de 2 m
+  # de donde arrancó (robot_core/core/maniobra.py) y ese no termina la fase 1.
+  roles: [esquina_inicio, esquina_lejana]
+  activar: 2.0             # [m] desde el centro del robot: más cerca, empieza a ir hacia el tag
   # Distancia ESTIMADA por la C270 con tags.yaml; sale ~1.6 veces menor que la real
   # (calibracion/20261130_194216: 1.5 m reales -> 0.93; 2.0 -> 1.25). 1.0 equivale a ~1.6 m.
   detras: 1.0              # [m] a la cámara trasera: la persona ya está detrás
   t_detras: 1.0            # [s] seguidos viéndola
+  t_sin_detras: 2.0        # [s] en el regreso sin verla cerca -> el robot se detiene y la espera
+  exigir_detras: true      # false solo si falla la trasera: espera t_sin_mirar y guía sin mirar atrás
+  t_sin_mirar: 5.0         # [s]

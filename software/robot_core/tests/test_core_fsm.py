@@ -112,9 +112,9 @@ def test_maniobra_completa_estados_y_voces():
     assert correr(f, 20.0, ev(Tipo.PERSONA_DETRAS, Tipo.ESQUINA_VISTA, Tipo.PERSONA_PERDIDA)) == []
 
 
-def test_guide_llega_al_inicio_dice_fin_y_en_done_no_cambia_nada():
+def test_guide_llega_al_inicio_dice_llegamos_y_en_done_no_cambia_nada():
     f = FSM(Estado.GUIDE)
-    assert f.paso(DT, ev(Tipo.INICIO_ALCANZADO)) == ["fin"] and f.estado == Estado.DONE
+    assert f.paso(DT, ev(Tipo.INICIO_ALCANZADO)) == ["llegamos"] and f.estado == Estado.DONE
     assert correr(f, 20.0, ev(Tipo.PERSONA_DETRAS, Tipo.PERSONA_PERDIDA, Tipo.INICIO_ALCANZADO)) == []
     assert f.estado == Estado.DONE
 
@@ -180,6 +180,16 @@ def test_obstaculo_dinamico_bloquea_y_libre_vuelve_al_previo_sin_voz(origen):
     assert f.estado == origen
 
 
+def test_bloqueado_en_guide_ignora_persona_no_detras_y_vuelve_a_guide():
+    f = FSM(Estado.GUIDE)
+    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
+    f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS))
+    assert f.estado == Estado.BLOQUEADO_DINAMICO
+    f.paso(DT, [Evento(Tipo.OBSTACULO_LIBRE, {"motivo": "libre"})])
+    assert f.estado == Estado.GUIDE                      # el PC lo reemite si sigue sin verla
+    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == ["ponte_detras"] and f.estado == Estado.WAIT_PERSON
+
+
 def test_bloqueado_ignora_eventos_de_seguimiento():
     f = FSM()
     f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
@@ -206,3 +216,12 @@ def test_bloqueado_dinamico_con_autoridad_de_navegacion_y_camara_d415():
     from robot_core.core.estado import Autoridad
     assert AUTORIDAD[Estado.BLOQUEADO_DINAMICO] == Autoridad.NAVEGACION
     assert CAMARA[Estado.BLOQUEADO_DINAMICO] == CAMARA[Estado.FOLLOW]
+
+
+def test_fase_2_espera_a_la_persona_y_termina_en_el_inicio():
+    f = FSM(Estado.GUIDE)
+    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == ["ponte_detras"] and f.estado == Estado.WAIT_PERSON
+    assert f.paso(DT, ev(Tipo.PERSONA_DETRAS)) == ["sigueme"] and f.estado == Estado.GUIDE
+    assert f.paso(DT, ev(Tipo.INICIO_ALCANZADO)) == ["llegamos"] and f.estado == Estado.DONE
+    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == [] and f.estado == Estado.DONE
+

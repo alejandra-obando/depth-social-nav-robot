@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import deque
 
 from . import protocolo as p
-from .core.estado import Pose
-from .core.fsm import CAMARA
+from .core.estado import Estado, Pose
+from .core.fsm import CAMARA, CAMARA_AJUSTE
 from .core.nucleo import Nucleo
 
 PERIODO = 0.05      # lazo principal a 20 Hz
@@ -18,6 +19,8 @@ class Robot:
         self.servidor, self.voz, self.camaras = servidor, voz, camaras
         self.nucleo = nucleo or Nucleo()
         self._seq = 0
+        self._voces = deque(maxlen=8)      # viajan en cada STATE: perder uno no pierde la frase
+        self._n_voz = 0
         self._previo = None
         self._t_resumen = 0
         self._registro = open(registro, "a", buffering=1) if registro else None
@@ -44,11 +47,14 @@ class Robot:
         e = salida.estado
         for v in salida.voces:
             self.voz.decir(v)
+            self._n_voz += 1
+            self._voces.append((self._n_voz, v))
         if self.camaras is not None:
-            self.camaras.seleccionar(*CAMARA[e.fsm.estado])
+            afinando = e.fsm.estado == Estado.GUIDE and self.nucleo.navegacion.afinando
+            self.camaras.seleccionar(*(CAMARA_AJUSTE if afinando else CAMARA[e.fsm.estado]))
         self._seq += 1
         odom = self.nucleo.historial_odom()
-        self.servidor.publicar(p.pack_state(e, odom, self._seq))
+        self.servidor.publicar(p.pack_state(e, odom, self._seq, self._voces))
         self._anotar(e, odom, t_ns)
         return e.cmd_final.vx, e.cmd_final.w
 

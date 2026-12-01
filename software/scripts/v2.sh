@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # From the PC: start / stop social-nav-v2 (cam_streamer + robot_core, user services, no sudo).
-#   software/scripts/v2.sh start [--dry-run] [--sin-voz]
+#   software/scripts/v2.sh start [--dry-run]
 #     --dry-run   publishes cmd_vel_dry: the wheels never move
-#     --sin-voz   the phrases only go to the log (see the speaker power warning in
-#                 docs/arquitectura_v2.md §11)
+#   The robot never plays sound (a speaker powered by the Pi trips its USB over-current); the
+#   phrases sound on the PC (seguir.py --voz).
 #   software/scripts/v2.sh stop | status | log
 # Needs a previous software/scripts/deploy.sh. WALLENS_IP=<ip> if the Pi is not found.
 set -euo pipefail
@@ -15,7 +15,7 @@ case "${1:-}" in
   start)
     ARGS=
     for a in "${@:2}"; do
-      case "$a" in --dry-run|--sin-voz) ARGS="$ARGS $a" ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
+      case "$a" in --dry-run) ARGS="$ARGS $a" ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
     done
     ARGS=${ARGS# }
     ssh "$PI" "ARGS='$ARGS' bash -s" <<'REMOTE'
@@ -31,9 +31,6 @@ fi
 if pgrep -f "python3 -m robot_core( |$)" >/dev/null; then
   echo "stopping a robot_core started by hand"; pkill -INT -f "python3 -m robot_core( |$)"; sleep 1
 fi
-case "$ARGS" in *--sin-voz*) ;; *)
-  amixer -q -c Headphones sset PCM 100% unmute || echo "WARNING: could not set the speaker volume" ;;
-esac
 mkdir -p ~/.config/social_nav
 echo "ROBOT_CORE_ARGS=\"$ARGS\"" > ~/.config/social_nav/v2.env
 systemctl --user start social-nav-v2.target

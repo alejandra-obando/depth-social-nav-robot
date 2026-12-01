@@ -298,8 +298,8 @@ estados de navegación son **stubs**: sus transiciones se añaden en las tablas 
 | SIGNAL | quieto 3 s | "Fase uno completa…" | tiempo |
 | TURN_AROUND | gira 180° a la izquierda y avanza 0.5 m (odometría) | | `VUELTA_COMPLETA` |
 | WAIT_PERSON | quieto, cámara trasera | "Ponte detrás de mí" cada 6 s | `PERSONA_DETRAS` |
-| GUIDE | go-to-goal con VFH a la esquina de inicio (ver abajo) | "Sígueme" | `INICIO_ALCANZADO` -> DONE |
-| DONE | quieto (STOP) | "Llegamos. Fin del recorrido" | |
+| GUIDE | recorre al revés la ruta de la fase 1 (odometría, sin bucles) a 0.15 m/s; a menos de 1 m del inicio sube la D415 y, si ve el tag de llegada, termina a 0.5 m de él | "Sígueme" | `INICIO_ALCANZADO`; `PERSONA_NO_DETRAS` (2 s sin verla) → WAIT_PERSON |
+| DONE | quieto | "Llegamos" | |
 
 Hasta 0.12 m/s y 0.5 rad/s. La espera de 5 s de APPROACH se cumple una sola vez: al volver de BLOQUEADO_DINAMICO no se repite.
 
@@ -319,16 +319,18 @@ VFH+ en Python puro con las celdas ocupadas de la grilla (base_link), radio del 
   -> `OVERRIDE` con VFH hacia `estado.persona` a <= 0.12 m/s; vuelve a `PASS` tras 0.5 s sin estáticas en el
   corredor. Sin persona fresca no hay override; sin hueco: STOP (la FSM sigue en FOLLOW).
 - **APPROACH**: igual con el corredor hacia la esquina; el cmd de VFH reemplaza al de la maniobra (no en la espera de 5 s).
-- **GUIDE**: go-to-goal con VFH a <= 0.15 m/s hasta la esquina de inicio (`esquinas.inicio`; si el PC no la avisó, la
-  pose del primer odom). Persona detrás, distancia d: < 1.0 m normal; 1.0-1.3 m `LIMIT` 0.06 m/s; > 1.3 m o persona
-  no fresca (> 0.5 s) -> STOP hasta d < 1.0 m. A < 0.3 m de la meta: `INICIO_ALCANZADO` -> DONE ("Llegamos. Fin del
-  recorrido"). El bloqueo dinámico aplica en GUIDE y vuelve sin repetir "Sígueme". PERSONA_PERDIDA & co. se ignoran en
-  GUIDE: la parada por distancia o pérdida la maneja navegación.
+- **GUIDE**: la ruta al revés (`NavegacionEsquina._guiar`, `core/maniobra.py`) sigue siendo la base. Solo si hay >= 2
+  celdas ESTATICAS en el corredor hacia el punto de la ruta que persigue (o hacia el punto de la ruta a >= 1 m, la
+  meta de VFH) hay VFH a <= 0.15 m/s con modo `PASS`; el rodeo suelta el punto perseguido cuando lo rebasa de lado
+  (`_rebasar`). Vuelve el cmd de la ruta tras 0.5 s sin estáticas en ambos corredores. Sin VFH mientras `afinando`
+  (tag de llegada) ni con evento de llegada: solo bloqueo dinámico. El bloqueo vuelve a GUIDE sin repetir "Sígueme"
+  ni reiniciar la maniobra. `PERSONA_NO_DETRAS` se ignora en BLOQUEADO_DINAMICO (el PC lo reemite 2 s después de
+  volver a GUIDE). La ruta solo se registra en FOLLOW/LOST/APPROACH con persona: el rodeo de VFH queda en ella, y
+  la vuelta lo repite en vez de volver a chocar con el obstáculo.
 - Una celda nueva junto a una ESTATICA se clasifica ESTATICA: sin esto el borde de una columna, que se descubre al
   moverse, disparaba falsos `OBSTACULO_DINAMICO` ("Permiso") ante cualquier objeto estático.
 
-Pendiente: el barrido virtual de la D415 (el LiDAR no ve las tabletas de 10 cm: la profundidad es obligatoria) y la
-vigilancia de la persona en GUIDE desde el PC (la C270 solo se procesa en WAIT_PERSON: `pc/seguir.py:41`).
+Pendiente: el barrido virtual de la D415 (el LiDAR no ve las tabletas de 10 cm: la profundidad es obligatoria).
 
 ## 10. Calibración (después del paso 1)
 
@@ -357,8 +359,8 @@ el margen y el alcance de detección. Script `calibrar.py` en el PC, que genera 
 | 1. `cam_streamer`, receptor, `--grabar` | Hecho. |
 | 2. Calibración | Tags medidos (±3 cm en el de persona). **Falta medir la pose de la D415** (`pc/seguimiento.yaml`) y la C270. |
 | 3. `robot_core` | Hecho: estado, FSM (FOLLOW, LOST, maniobra de la esquina, bloqueo dinámico, GUIDE, DONE y congelado; solo APPROACH_BLOCKED es stub), árbitro, control TCP, voz, ROS, `CAM_SELECT`. |
-| 4. Seguimiento en el PC | FOLLOW, LOST, esquinas y persona detrás, con `--ver`, `--grabar` y `--reproducir`. **Falta** la vigilancia durante GUIDE. |
-| 5. Navegación | Maniobra de la esquina, grilla y bloqueo dinámico, evasión VFH (FOLLOW, APPROACH) y GUIDE (§9), probados en simulación cinemática (`tests/test_core_integracion.py`; tick de ~0.5-1.6 ms en el PC con 450 rayos). **Falta el barrido virtual de la D415, la persona en GUIDE desde el PC y probar todo en el robot.** |
+| 4. Seguimiento en el PC | FOLLOW, LOST, esquinas, persona detrás y `PERSONA_NO_DETRAS` en GUIDE, con `--ver`, `--grabar` y `--reproducir`. |
+| 5. Navegación | Maniobra de la esquina, regreso por la ruta (GUIDE), grilla y bloqueo dinámico (FOLLOW, APPROACH, GUIDE) y evasión VFH (FOLLOW, APPROACH y, con estáticas nuevas, GUIDE) (§9), probados en simulación cinemática (`tests/test_core_integracion.py`; tick de ~0.5-1.6 ms en el PC con 450 rayos). **Falta el barrido virtual de la D415 y probar todo en el robot.** |
 | 6. Matriz de escenarios | 1 a 6 con datos sintéticos; **falta en el robot**. |
 
 Verificado sin robot (`cd software && pc/.venv/bin/python -m pytest`): FSM, árbitro, enlace,
@@ -370,12 +372,9 @@ captura→`CMD` mediana 29 ms (p95 40 ms), cmd `(0, 0)`, `cmd_vel` sin publicado
 
 Avisos abiertos:
 
-1. **Alimentación del altavoz.** La única vez que sonó una frase en la Pi ("Sin conexión",
-   18:54:52.895), 45 ms después el kernel marcó sobrecorriente USB: se cayeron D415, motores y LiDAR
-   y `wallens` se reinició solo. La misma desconexión sin audio no produjo nada. Es un solo
-   evento: revisar de dónde se alimenta el altavoz antes de usar la voz (probable: un puerto USB de
-   la Pi, que comparte 1.2 A entre todo). Mientras tanto, `v2.sh start --sin-voz`.
-   Sebastián reporta la voz resuelta (2026-11-30, 19:05). Si vuelve a caer el USB, usar `--sin-voz`.
+1. **Altavoz: el robot ya no reproduce audio.** Cada frase en la Pi podía provocar sobrecorriente
+   USB y tumbar cámaras, LiDAR y base (18:54 y 20:02 del 2026-11-30; la segunda en ensayo, con las
+   ruedas quietas). Las frases viajan en el STATE y suenan en el PC (`pc/voz_pc.py`).
 2. Tras esa caída USB, en el minuto siguiente `cam_streamer` reabrió la C270 pero no hubo señal de
    que recuperara la D415. Reiniciar con `v2.sh start`.
 3. El driver instalado en la Pi tiene `max_linear: 0.21`, no 0.19 (§2). `robot_core` y el PC saturan a 0.19.
@@ -386,9 +385,6 @@ por el lado contrario porque la estimación saltaba entre los tags de las dos pi
 37 s). Corregido con la fusión de piernas y la búsqueda dirigida (§8): repitiendo la grabación elige
 el lado correcto y el ruido de posición baja de 8.7 a 2.2 cm (p95). Probado después en el robot
 (`e4_1130_191911`): Sebastián da el seguimiento por validado.
-
-Voz al máximo: `v2.sh start` pone el altavoz al 100 % y `robot_core.voz` sube las frases flojas a todo
-el rango (originales en `~/.config/social_nav/voice/originales/`). Más volumen es más consumo (aviso 1).
 
 ## 12. Matriz de validación
 

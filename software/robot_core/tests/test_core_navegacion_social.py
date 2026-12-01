@@ -222,7 +222,7 @@ def test_maniobra_heredada_approach_sigue_andando():
     assert s.cmd is not None and s.cmd[0] > 0 and s.modo == Modo.PASS
 
 
-# --- evasión VFH (paso 2) --------------------------------------------------------------------------
+# --- evasión VFH (FOLLOW, APPROACH) --------------------------------------------------------------------------
 def _persona(x=2.0, y=0.0, edad=0.0):
     return Persona(x, y, 0.0, 0.0, edad, "persona_espalda", False)
 
@@ -253,39 +253,48 @@ def test_follow_sin_hueco_para_vfh_hace_stop_y_la_fsm_sigue_en_follow():
     assert s.modo == Modo.STOP and s.cmd == (0.0, 0.0) and b.fsm.estado == Estado.FOLLOW
 
 
-# --- GUIDE y DONE (paso 3) --------------------------------------------------------------------------
-def test_guide_a_menos_de_0_3_m_de_la_meta_emite_inicio_alcanzado_y_para():
-    b = Banco(Estado.GUIDE, persona=_persona(-0.7, 0.0))
-    b.esquinas = Esquinas(inicio=(0.2, 0.0))
-    s = b.paso()
-    assert s.modo == Modo.STOP and s.cmd == (0.0, 0.0) and b.tipos() == [Tipo.INICIO_ALCANZADO]
-    assert b.fsm.estado == Estado.DONE
-    assert b.paso().modo == Modo.STOP and b.tipos() == [Tipo.INICIO_ALCANZADO]    # en DONE no repite
+# --- GUIDE: ruta de maniobra + VFH solo con estáticas, y DONE ----------------------------------------
+def _guia(ruta_x=3.0, **kw):
+    """GUIDE con el robot en el origen y la ruta de vuelta (ruta[0] es el inicio) recta hacia +x."""
+    b = Banco(Estado.GUIDE, **kw)
+    b.nav.ruta = [(ruta_x - 0.2 * k, 0.0) for k in range(round(ruta_x / 0.2) + 1)]
+    return b
 
 
-def test_guide_sin_scan_valido_o_sin_meta_para():
-    b = Banco(Estado.GUIDE, persona=_persona(-0.7, 0.0))
-    b.esquinas = Esquinas(inicio=(2.0, 0.0))
-    assert b.correr(1.0, scan_viejo=True).modo == Modo.STOP
-    assert b.correr(1.0).modo == Modo.PASS
+def test_guide_sin_estaticos_usa_el_cmd_de_la_ruta():
+    b = _guia()
+    s = b.correr(1.0)
+    assert s.modo == Modo.PASS and s.cmd[0] > 0.0 and abs(s.cmd[1]) < 1e-6
+    assert b.nav._mira is not None and not b.nav._evadiendo
 
 
-def test_guide_velocidad_por_distancia_a_la_persona_con_histeresis():
-    b = Banco(Estado.GUIDE, persona=_persona(-0.7, 0.0))
-    b.esquinas = Esquinas(inicio=(2.0, 0.0))
-    s = b.correr(0.5)
-    assert s.modo == Modo.PASS and 0.0 < s.cmd[0] <= 0.15
-    b.persona = _persona(-1.15, 0.0)
-    s = b.correr(0.1)
-    assert s.modo == Modo.LIMIT and s.v_max == 0.06
-    b.persona = _persona(-1.4, 0.0)
-    assert b.correr(0.1).modo == Modo.STOP
-    b.persona = _persona(-1.15, 0.0)
-    assert b.correr(0.1).modo == Modo.STOP                  # sigue parado hasta < 1.0 m
-    b.persona = _persona(-0.9, 0.0)
-    assert b.correr(0.1).modo == Modo.PASS
-    b.persona = _persona(-0.9, 0.0, edad=0.8)               # persona no fresca
-    assert b.correr(0.1).modo == Modo.STOP
+def test_guide_con_estatico_en_la_ruta_usa_vfh_y_vuelve_al_cmd_de_la_ruta():
+    b = _guia(objetos=[(0.55, 0.0, 0.15)])
+    b.correr(9.5)                                            # bloquea, a los 8 s pasa a estático y sigue
+    assert b.fsm.estado == Estado.GUIDE
+    s = b.correr(0.3)
+    assert s.modo == Modo.PASS and s.cmd[1] != 0.0 and b.nav._evadiendo   # rodea: no es el cmd recto
+    b.objetos = []
+    b.correr(0.3)
+    assert b.nav._evadiendo                                  # histéresis de 0.5 s
+    s = b.correr(1.0)
+    assert not b.nav._evadiendo and abs(s.cmd[1]) < 1e-6 and s.cmd[0] > 0.0
+
+
+def test_guide_afinando_no_hace_vfh():
+    b = _guia(ruta_x=0.8, objetos=[(0.55, 0.0, 0.15)])      # a menos de 1 m del inicio: afina
+    b.correr(10.0)
+    assert b.nav.afinando and not b.nav._evadiendo and b.fsm.estado == Estado.GUIDE
+
+
+def test_guide_con_objeto_dinamico_bloquea_y_vuelve_sin_decir_sigueme():
+    b = _guia()
+    b.correr(1.0)
+    b.objetos = [(0.5, 0.0, 0.12)]
+    b.correr(0.5)
+    assert b.fsm.estado == Estado.BLOQUEADO_DINAMICO and b.fsm.previo == Estado.GUIDE
+    b.objetos = []
+    assert b.correr(1.0).cmd[0] > 0.0 and b.fsm.estado == Estado.GUIDE
 
 
 def test_done_para():

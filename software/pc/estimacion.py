@@ -44,7 +44,6 @@ class MontajeCamara:
     y: float = 0.0
     yaw: float = 0.0
     pitch: float = 0.007
-    escala: float = 1.0         # corrige la distancia estimada (solo `a_base_3d`)
 
     def a_camara(self, p_base) -> tuple[float, float]:
         """Inversa de `a_base`: (x, y) en base_link -> (x_cam, z_cam)."""
@@ -57,17 +56,6 @@ class MontajeCamara:
         frente, izq = z_cam * np.cos(self.pitch), -x_cam
         c, s = np.cos(self.yaw), np.sin(self.yaw)
         return np.array([self.x + c * frente - s * izq, self.y + s * frente + c * izq])
-
-    def a_base_3d(self, x_cam: float, y_cam: float, z_cam: float) -> np.ndarray:
-        """Detección (x derecha, y abajo, z profundidad) -> (x, y) en base_link sobre el plano, con la
-        cámara inclinada: para una cámara que mira hacia arriba y un tag a otra altura (la trasera)."""
-        x_cam, y_cam, z_cam = x_cam * self.escala, y_cam * self.escala, z_cam * self.escala
-        c, s = np.cos(self.yaw), np.sin(self.yaw)
-        cp, sp = np.cos(self.pitch), np.sin(self.pitch)
-        derecha = np.array([s, -c])                  # horizontal
-        arriba = np.array([-sp * c, -sp * s])        # componente horizontal del eje "arriba" de la imagen
-        mira = np.array([cp * c, cp * s])
-        return np.array([self.x, self.y]) + x_cam * derecha - y_cam * arriba + z_cam * mira
 
 
 class HistorialOdom:

@@ -6,6 +6,7 @@
 
   --ver      ventana con la imagen, el tag, la distancia, el estado de la FSM y el cmd (q para salir)
   --grabar   guarda cuadros + STATE + decisiones en DIR (vacío o nuevo)
+  --voz      las frases del robot suenan en este PC (el robot nunca reproduce audio)
   --reproducir  corre el mismo pipeline sobre DIR; usa el estado de la FSM grabado (no mueve nada)
 """
 import argparse
@@ -21,8 +22,9 @@ from deteccion import DetectorTags, Intrinsecos
 from protocolo import CAM_C270, CAM_D415, PUERTO_CONTROL, PUERTO_VIDEO
 from receptor_video import Cuadro, ReceptorVideo, decodificar, leer_jsonl
 from seguimiento import AQUI, ESTADO_VIEJO_S, ROL, ROL_DETRAS, Salida, Seguidor, cargar_config
+from voz_pc import VozPC
 
-REPETIDOS = ("PERSONA_LEJOS", "ESQUINA_VISTA", "PERSONA_DETRAS")    # no se imprimen: ya se ve en la línea
+REPETIDOS = ("PERSONA_LEJOS", "ESQUINA_VISTA", "PERSONA_DETRAS", "PERSONA_NO_DETRAS")    # no se imprimen: ya se ve en la línea
 
 
 class Pipeline:
@@ -37,9 +39,9 @@ class Pipeline:
         self.ultimas_det = []
         es_d415 = cuadro.cam_id == CAM_D415
         hay = cuadro.imagen is not None
-        # La cámara trasera solo se mira mientras se espera a la persona y mientras se la guía.
-        fsm = estado["fsm"]["estado"] if estado is not None else None
-        es_trasera = cuadro.cam_id == CAM_C270 and fsm in ("WAIT_PERSON", "GUIDE")
+        # La cámara trasera se mira mientras se espera a la persona y mientras se la guía.
+        es_trasera = (cuadro.cam_id == CAM_C270 and estado is not None
+                      and estado["fsm"]["estado"] in ("WAIT_PERSON", "GUIDE"))
         if hay and (es_d415 or es_trasera):
             alto, ancho = cuadro.imagen.shape
             intr = Intrinsecos.de_hello(hello, cuadro.cam_id, ancho, alto)
@@ -47,12 +49,9 @@ class Pipeline:
             self.ultimas_det = self.detector.cascada(cuadro.imagen, intr, rol)
         tags = {d.tag_id: (d.x, d.z) for d in self.ultimas_det if d.rol == ROL}
         esquinas = [(d.tag_id, d.rol, d.x, d.z) for d in self.ultimas_det if es_d415 and d.rol != ROL]
-        pecho = [d for d in self.ultimas_det if d.rol == ROL_DETRAS] if es_trasera else None
-        trasera = [d.distancia for d in pecho] if es_trasera and fsm == "WAIT_PERSON" else None
-        guia = [(d.x, d.y, d.z) for d in pecho] if es_trasera and fsm == "GUIDE" and hay else None
+        trasera = [d.distancia for d in self.ultimas_det if d.rol == ROL_DETRAS] if es_trasera else None
         return self.seguidor.procesar(cuadro.t_captura_ns, tags or None, estado, edad,
-                                      hay_imagen=es_d415 and hay, esquinas=esquinas, trasera=trasera,
-                                      guia=guia)
+                                      hay_imagen=es_d415 and hay, esquinas=esquinas, trasera=trasera)
 
 
 def camara_visible(estado: dict | None) -> int:
@@ -104,9 +103,10 @@ def linea(s: Salida, estado: dict | None) -> str:
 
 class EnVivo:
     def __init__(self, ip, config, puerto_video=PUERTO_VIDEO, puerto_control=PUERTO_CONTROL, grabar=None,
-                 ver=False, callado=False):
+                 ver=False, callado=False, voz: VozPC | None = None):
         self.rx = ReceptorVideo(ip, puerto_video, grabar)
-        self.ctl = ClienteControl(ip, puerto_control, grabar)
+        self.voz = voz
+        self.ctl = ClienteControl(ip, puerto_control, grabar, voz.oir if voz else None)
         self.pipe = Pipeline(config)
         self.ver, self.callado = ver, callado
         self._decisiones = open(os.path.join(grabar, "decisiones.jsonl"), "a", buffering=1) if grabar else None
@@ -162,6 +162,8 @@ class EnVivo:
             self.ctl.enviar_cmd(0.0, 0.0, e["t_ns"])
         self.ctl.cerrar()
         self.rx.cerrar()
+        if self.voz:
+            self.voz.callar()
         if self._decisiones:
             self._decisiones.close()
 
@@ -221,6 +223,7 @@ def main():
     ap.add_argument("--puerto-control", type=int, default=PUERTO_CONTROL)
     ap.add_argument("--config", default=str(AQUI / "seguimiento.yaml"))
     ap.add_argument("--ver", action="store_true")
+    ap.add_argument("--voz", action="store_true")
     ap.add_argument("--grabar", metavar="DIR")
     ap.add_argument("--reproducir", metavar="DIR")
     a = ap.parse_args()
@@ -233,7 +236,8 @@ def main():
         return
     if a.grabar and os.path.isdir(a.grabar) and os.listdir(a.grabar):
         ap.error(f"{a.grabar} no está vacío: usa una carpeta nueva")
-    app = EnVivo(a.ip, config, a.puerto_video, a.puerto_control, a.grabar, a.ver).iniciar()
+    voz = VozPC() if a.voz else None
+    app = EnVivo(a.ip, config, a.puerto_video, a.puerto_control, a.grabar, a.ver, voz=voz).iniciar()
     try:
         while app.paso():
             pass

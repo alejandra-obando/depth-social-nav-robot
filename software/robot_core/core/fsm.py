@@ -1,9 +1,10 @@
 """FSM por eventos con tabla de reglas (docs/arquitectura_v2.md §6).
 
-Completos: FOLLOW, LOST, GUIDE y DONE (el robot queda quieto), BLOQUEADO_DINAMICO (espera a que se despeje el corredor y vuelve al estado
-previo; mientras tanto ignora los eventos de seguimiento), la maniobra de la esquina (APPROACH, SIGNAL, TURN_AROUND, WAIT_PERSON hasta
-tener a la persona detrás) y el congelado por ENLACE_CAIDO.
-El resto de estados son STUBS declarados (APPROACH_BLOCKED): tienen autoridad y cámara pero no comportamiento. Quien los implemente añade filas a REGLAS y TEMPORIZADORES.
+Completos: la fase 1 (FOLLOW, LOST, APPROACH, SIGNAL), la vuelta (TURN_AROUND, WAIT_PERSON), la
+fase 2 (GUIDE, DONE), BLOQUEADO_DINAMICO (espera a que se despeje el corredor y vuelve al estado
+previo; mientras tanto ignora los eventos de seguimiento) y el congelado por ENLACE_CAIDO.
+Los demás estados son STUBS declarados (APPROACH_BLOCKED): tienen autoridad y cámara pero no
+comportamiento. Quien los implemente añade filas a REGLAS y TEMPORIZADORES.
 
 Reglas de un tick:
   1. ENLACE_CAIDO congela: no avanza el tiempo, no hay temporizadores y se ignoran los demás
@@ -41,6 +42,8 @@ CAMARA = {
     Estado.TURN_AROUND: _AMBAS,
     Estado.GUIDE: _C270, Estado.WAIT_PERSON: _C270, Estado.DONE: _C270,
 }
+# GUIDE cerca del inicio (navegacion.afinando): la D415 sube para ver el tag de llegada.
+CAMARA_AJUSTE = _AMBAS
 
 
 @dataclass(frozen=True)
@@ -80,11 +83,11 @@ REGLAS = (
     Regla(Estado.APPROACH_BLOCKED, Tipo.ESQUINA_ALCANZADA, Estado.SIGNAL),
     Regla(Estado.TURN_AROUND, Tipo.VUELTA_COMPLETA, Estado.WAIT_PERSON),
     Regla(Estado.WAIT_PERSON, Tipo.PERSONA_DETRAS, Estado.GUIDE),
-    # GUIDE (core/navegacion_social.py): navegación lleva al robot a la esquina de inicio y vigila la
-    # distancia a la persona (STOP/LIMIT); sin reglas de seguimiento: PERSONA_PERDIDA & co. se ignoran.
+    # Fase 2: si la persona deja de ir detrás, se la espera.
     Regla(Estado.GUIDE, Tipo.INICIO_ALCANZADO, Estado.DONE),
+    Regla(Estado.GUIDE, Tipo.PERSONA_NO_DETRAS, Estado.WAIT_PERSON),
     # Bloqueo por objeto dinámico (core/navegacion_social.py). Sin reglas de seguimiento en
-    # BLOQUEADO_DINAMICO: PERSONA_PERDIDA & co. se ignoran; si la persona se perdió durante el bloqueo, el PC debe reemitir al volver.
+    # BLOQUEADO_DINAMICO: PERSONA_PERDIDA, PERSONA_NO_DETRAS & co. se ignoran (el PC los reemite).
     Regla(Estado.FOLLOW, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
     Regla(Estado.APPROACH, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
     Regla(Estado.GUIDE, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
@@ -101,8 +104,8 @@ TEMPORIZADORES = (
 )
 
 VOZ_AL_ENTRAR = {Estado.APPROACH: "apartate", Estado.SIGNAL: "esquina",
-                 Estado.WAIT_PERSON: "ponte_detras", Estado.GUIDE: "sigueme", Estado.DONE: "fin",
-                 Estado.BLOQUEADO_DINAMICO: "permiso"}
+                 Estado.WAIT_PERSON: "ponte_detras", Estado.GUIDE: "sigueme",
+                 Estado.DONE: "llegamos", Estado.BLOQUEADO_DINAMICO: "permiso"}
 VOZ_SIN_ENLACE = "sin_conexion"
 
 
