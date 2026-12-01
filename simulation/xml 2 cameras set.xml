@@ -3,7 +3,7 @@
   Camaras (orientacion tal cual el CAD):
     d415_prof  : Intel RealSense D415, profundidad 65 x 40 deg (adelante)
     d415_color : Intel RealSense D415, color 69 x 42 deg (adelante)
-    c270       : Logitech C270, ~48.8 x 28.6 deg (55 deg diagonal), atras, ~47 deg hacia arriba
+    c270       : Logitech C270, ~48.8 x 28.6 deg (55 deg diagonal), atras, 45 deg hacia arriba (soporte del CAD)
   Conos de vision (1.5 m) en el grupo de geoms 3: en el viewer se activan con la tecla 3
   (o en Rendering > Geom groups).
   Motores de velocidad (rad/s): motor_izq, motor_der. Las ruedas estan espejadas:
@@ -127,7 +127,7 @@
         <geom name="fov_d415_color_6" type="capsule" size="0.003" fromto="1.03092 0.575796 -1.5 1.03092 -0.575796 -1.5" rgba="1 0.45 0 0.5" mass="0" contype="0" conaffinity="0" group="3" />
         <geom name="fov_d415_color_7" type="capsule" size="0.003" fromto="1.03092 -0.575796 -1.5 -1.03092 -0.575796 -1.5" rgba="1 0.45 0 0.5" mass="0" contype="0" conaffinity="0" group="3" />
       </body>
-      <body name="c270_frame" pos="0.00996995 0.146518 0.124735" quat="0.365314 0.930844 0.00810302 0.00318006">
+      <body name="c270_frame" pos="0.00996995 0.146518 0.124735" quat="0.382669 0.923845 0.00804209 0.00333113">
         <camera name="c270" pos="0 0 0" fovy="28.63" mode="fixed" />
         <geom name="fov_c270_0" type="capsule" size="0.003" fromto="0 0 0 -0.68057 -0.382821 -1.5" rgba="0.1 0.9 1 0.7" mass="0" contype="0" conaffinity="0" group="3" />
         <geom name="fov_c270_1" type="capsule" size="0.003" fromto="0 0 0 -0.68057 0.382821 -1.5" rgba="0.1 0.9 1 0.7" mass="0" contype="0" conaffinity="0" group="3" />
