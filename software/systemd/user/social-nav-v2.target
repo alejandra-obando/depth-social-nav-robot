@@ -1,0 +1,6 @@
+# Navegación social v2 (docs/arquitectura_v2.md §14): cam_streamer + robot_core, como servicios del
+# usuario wallens (no necesitan root). Los instala scripts/deploy.sh en ~/.config/systemd/user.
+# Sin [Install]: nunca arranca solo (el robot podría moverse). Desde el PC: scripts/v2.sh start|stop
+[Unit]
+Description=Navegacion social v2: cam_streamer + robot_core (sobre el servicio wallens)
+Wants=cam-streamer.service robot-core.service

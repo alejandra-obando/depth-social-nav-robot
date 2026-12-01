@@ -1,0 +1,8 @@
+# Diccionario de tags por ROL (docs/arquitectura_v2.md §8). El código usa roles, nunca IDs sueltos.
+# tamano: lado del cuadrado negro impreso [m], ajustado con calibracion/20261130_18* (D415). camara: d415 (frente) o c270 (atrás).
+familia: tag36h11
+roles:
+  persona_espalda:  {ids: [0, 4], tamano: 0.0755, camara: d415}
+  persona_pecho:    {ids: [1, 5], tamano: 0.0755, camara: c270}
+  esquina_inicio:   {ids: [2, 6], tamano: 0.140, camara: d415}
+  esquina_lejana:   {ids: [3, 7], tamano: 0.141, camara: d415}

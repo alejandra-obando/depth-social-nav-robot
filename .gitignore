@@ -13,3 +13,6 @@ exam_pdfs/
 
 /pruebas_robot/corridas/*
 !/pruebas_robot/corridas/.gitkeep
+
+# Grabaciones del seguimiento (seguir.py --grabar)
+software/pc/grabaciones/
