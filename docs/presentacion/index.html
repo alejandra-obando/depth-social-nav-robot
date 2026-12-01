@@ -153,7 +153,7 @@ section.osc table { color: var(--texto-osc); }
 <div class="col" style="width:720px; gap:28px">
 <p class="ceja entra" style="--i:0">Examen final · tercer corte</p>
 <h1 class="entra" style="--i:1">Robot guía social</h1>
-<p class="cuerpo entra" style="--i:2">Sigue a una persona por la diagonal de una sala de 7 × 7 m y luego la guía de vuelta, construido con el <b style="color:#EAF0F6">Proceso Unificado Racional</b>.</p>
+<p class="cuerpo entra" style="--i:2">Sigue a una persona por la diagonal de una sala de 7 × 7 m y luego la guía de vuelta, construido <b style="color:#EAF0F6">siguiendo la metodología RUP</b> (Proceso Unificado Racional).</p>
 <div class="col entra" style="--i:4; gap:6px">
 <p class="etq"><b style="color:#EAF0F6">Alejandra Obando Cortés</b> · Ingeniería Mecatrónica</p>
 <p class="etq"><b style="color:#EAF0F6">María Alejandra Bocanegra Jaramillo</b> · Ingeniería Mecatrónica</p>
@@ -169,86 +169,144 @@ section.osc table { color: var(--texto-osc); }
 </section>
 </div><p class="notas-orador"><b>Diapositiva 1.</b> Presentarse. La idea en una frase: el robot sigue a la persona hasta la esquina opuesta, la reconoce, da la vuelta y la guía de regreso sin alejarse más de metro y medio. La imagen de la derecha no es una simulación: es la nube de puntos de la cámara de profundidad grabada en la prueba real de hoy. Vamos a contar el proyecto con las cuatro fases del Proceso Unificado Racional: inicio, elaboración, construcción y transición.</p><div class="diapo" id="metodo"><section id="metodo">
 <div class="encabezado">
-<p class="ceja">Método · Proceso Unificado Racional</p>
-<h2>Cuatro fases con entregables revisables</h2>
+<p class="ceja">Metodología RUP · Proceso Unificado Racional</p>
+<h2>Siguiendo la metodología RUP: funciones del robot</h2>
 </div>
-<div class="fila" style="gap:24px">
-<div class="tarjeta entra" style="--i:0; flex:1">
-<p class="chip">Fase 1 · Inicio</p>
-<p class="tit">12 – 15 nov</p>
-<ul class="lista">
-<li>Rúbrica del profesor convertida en requisitos</li>
-<li>Repositorio y plan de trabajo</li>
-<li>Lista de materiales del robot</li>
-</ul>
-</div>
-<div class="tarjeta entra" style="--i:1; flex:1">
-<p class="chip">Fase 2 · Elaboración</p>
-<p class="tit">15 – 30 nov</p>
-<ul class="lista">
-<li>Robot y sala simulados en MuJoCo</li>
-<li>Arquitectura neuronal y control convencional</li>
-<li>Contrato entre el computador y la Raspberry Pi</li>
-</ul>
-</div>
-<div class="tarjeta entra" style="--i:2; flex:1">
-<p class="chip">Fase 3 · Construcción</p>
-<p class="tit">30 nov – 1 dic</p>
-<ul class="lista">
-<li>Núcleo del robot: estados, árbitro y navegación</li>
-<li>Seguimiento por etiquetas en el computador</li>
-<li>214 pruebas automáticas</li>
-</ul>
-</div>
-<div class="tarjeta activa entra" style="--i:3; flex:1">
-<p class="chip">Fase 4 · Transición</p>
-<p class="desc"><b>Fase actual</b></p>
-<p class="tit">1 dic → hoy</p>
-<ul class="lista">
-<li>Ensayos completos en el robot real</li>
-<li>Cada falla real deja una corrección y una prueba</li>
-<li>Grabación 3D del recorrido</li>
-</ul>
-</div>
-</div>
-<div class="col entra" style="--i:4; gap:16px">
-<p class="etq">Disciplinas que atraviesan las cuatro fases</p>
-<div class="fila" style="gap:16px">
-<p class="pastilla clara">Requisitos</p>
-<p class="pastilla clara">Análisis y diseño</p>
-<p class="pastilla clara">Implementación</p>
-<p class="pastilla clara">Pruebas</p>
-<p class="pastilla clara">Despliegue</p>
-</div>
-</div>
-
-</section>
-</div><p class="notas-orador"><b>Diapositiva 2.</b> El profesor insiste en construir robots de forma organizada. Usamos el Proceso Unificado Racional: el trabajo se divide en cuatro fases y en cada una corren las mismas disciplinas con distinto peso. En inicio dominan los requisitos; en elaboración, el análisis y diseño; en construcción, implementación y pruebas; en transición, el despliegue en el robot real. Estamos en transición: cada ensayo real deja una corrección y una prueba automática que la protege.</p><div class="diapo" id="entregables"><section id="entregables">
-<div class="encabezado">
-<p class="ceja">Método · Entregables al profesor</p>
-<h2>Qué entregamos en cada fase</h2>
-</div>
-<table class="funde" style="font-size:24px">
-<tr><th style="width:17%">Fase</th><th style="width:43%">Entregable del proceso</th><th style="width:40%">Dónde está en el repositorio</th></tr>
-<tr><td>Inicio</td><td>Documento de visión y reglas del examen</td><td>docs/exam_rules.md</td></tr>
-<tr><td>Inicio</td><td>Requisitos y matriz de validación</td><td>docs/arquitectura_v2.md, sección 12</td></tr>
-<tr><td>Inicio</td><td>Plan de trabajo y responsables</td><td>docs/work_plan.md</td></tr>
-<tr><td>Elaboración</td><td>Documento de arquitectura de software</td><td>docs/arquitectura_v2.md</td></tr>
-<tr><td>Elaboración</td><td>Prototipo: simulación y arquitectura neuronal</td><td>simulation/ y neural/</td></tr>
-<tr><td>Construcción</td><td>Código por incrementos y 214 pruebas automáticas</td><td>software/ y sus carpetas tests/</td></tr>
-<tr><td>Construcción</td><td>Plan de pruebas en el robot real</td><td>docs/robot_test_plan.md</td></tr>
-<tr><td>Transición</td><td>Manual de despliegue y operación</td><td>software/README.md y scripts/v2.sh</td></tr>
-<tr><td>Transición</td><td>Evidencia: grabaciones, video 3D y esta presentación</td><td>pc/grabaciones/ y docs/presentacion/</td></tr>
+<table class="funde" style="font-size:26px">
+<tr><th style="width:21%">Función</th><th style="width:43%">Qué hace</th><th style="width:14%">Dónde corre</th><th style="width:11%">Pruebas unitarias</th><th style="width:11%">Pruebas de integración</th></tr>
+<tr><td>1. Seguimiento de la persona</td><td>Detecta las etiquetas, estima con un filtro de Kalman, controla distancia y rumbo, busca si la pierde</td><td>Computador</td><td>59</td><td>15</td></tr>
+<tr><td>2. Decisión y seguridad</td><td>Máquina de estados, árbitro de dos capas, enlace y tiempos límite</td><td>Raspberry Pi</td><td>58</td><td>10</td></tr>
+<tr><td>3. Navegación</td><td>Grilla y bloqueo dinámico, histograma de campo vectorial, camino con A estrella, maniobra de la esquina</td><td>Raspberry Pi</td><td>52</td><td>16</td></tr>
+<tr><td>4. Grabación 3D</td><td>Guarda la profundidad sin frenar el control y arma el video al final</td><td>Pi y computador</td><td>4</td><td>—</td></tr>
 </table>
-<div class="explica entra" style="--i:2">
-<p class="q">En palabras simples</p>
-<p class="r">Un entregable es un documento o un resultado que el profesor revisa al cerrar cada fase.</p>
+<div class="fila" style="gap:28px; align-items:stretch">
+<div class="explica entra" style="--i:2; flex:1"><p class="q">Prueba unitaria</p><p class="r">Revisa una sola pieza con datos inventados. Ejemplo: el árbitro detiene el robot si nadie manda comandos en 300 ms.</p></div>
+<div class="explica entra" style="--i:3; flex:1"><p class="q">Prueba de integración</p><p class="r">Junta varias piezas y recorre una situación completa. Ejemplo: la diagonal entera con cajas y personas cruzando.</p></div>
+</div>
+<p class="codigo">Todas: cd software && pc/.venv/bin/python -m pytest   →   214 pruebas (173 unitarias + 41 de integración)</p>
+
+</section>
+</div><p class="notas-orador"><b>Diapositiva 2.</b> Siguiendo la metodología RUP, partimos el robot en cuatro funciones. Cada una pasó por las cuatro fases: requisitos en inicio, diseño en elaboración, código con sus pruebas en construcción y ensayo en el robot real en transición. Las siguientes tres diapositivas muestran, por cada función, qué hace, cuáles son sus pruebas unitarias y cuáles sus pruebas de integración, con el archivo donde está cada una.</p><div class="diapo" id="func_seguimiento"><section id="func_seguimiento" class="osc">
+<div class="encabezado">
+<p class="ceja">Metodología RUP · Función 1 de 3</p>
+<h2>Seguimiento de la persona</h2>
+</div>
+<div class="fila" style="gap:28px; align-items:flex-start">
+<div class="tarjeta entra" style="--i:0; width:430px; gap:14px">
+<p class="chip">Funciones</p>
+<div class="col" style="gap:2px"><p class="tit">Detectar etiquetas</p><p class="codigo">pc/deteccion.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Estimar con filtro de Kalman</p><p class="codigo">pc/estimacion.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Controlar y buscar</p><p class="codigo">pc/seguimiento.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Protocolo y voz</p><p class="codigo">pc/protocolo.py · pc/voz_pc.py</p></div>
+</div>
+<div class="tarjeta entra" style="--i:1; flex:1; gap:12px">
+<p class="chip">Pruebas unitarias · 59</p>
+<ul class="lista">
+<li>Llega a 0,9 m sin oscilar, aun con retardo, rampa del motor y ruido</li>
+<li>Una detección suelta no adquiere; adquiere con 3 cuadros</li>
+<li>Oclusión corta: avanza y recupera; larga: habla y busca a ambos lados</li>
+<li>Busca primero por el lado por donde se fue</li>
+<li>Parada a más de 1,5 m: avisa que está lejos</li>
+<li>El filtro de Kalman sigue posición y velocidad, y no extrapola para siempre</li>
+<li>La persona detrás necesita 1 s seguido</li>
+</ul>
+<p class="codigo">pc/tests/test_seguimiento.py · test_estimacion.py · test_maniobra.py · test_protocolo.py · test_voz_pc.py</p>
+</div>
+<div class="tarjeta activa entra" style="--i:2; flex:1; gap:12px">
+<p class="chip">Pruebas de integración · 15</p>
+<ul class="lista">
+<li>Lazo completo computador ↔ robot por la red</li>
+<li>Los protocolos del robot y del computador coinciden</li>
+<li>Comandos y eventos inválidos se rechazan</li>
+<li>Otra persona se cruza entre el robot y la persona seguida</li>
+</ul>
+<p class="codigo">pc/tests/test_integracion.py · test_cruce_entre_robot_y_persona.py</p>
+</div>
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 3.</b> El Proceso Unificado Racional pide que cada fase cierre con artefactos revisables. Esta tabla le dice al profesor dónde está cada uno en el repositorio depth-social-nav-robot. Lo más importante: el documento de arquitectura es el contrato entre el equipo de seguimiento y el de navegación, y las 214 pruebas automáticas son la evidencia de la construcción.</p><div class="diapo" id="problema"><section id="problema" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 3.</b> La primera función corre en el computador. Las pruebas unitarias prueban cada pieza con datos inventados: por ejemplo, simulan una persona que camina y comprueban que el control llega a 0,9 metros sin oscilar, incluso con el retardo y la rampa reales del motor. Las de integración juntan el computador y el núcleo del robot por la red y recorren situaciones completas, como una persona que se cruza en medio.</p><div class="diapo" id="func_decision"><section id="func_decision">
 <div class="encabezado">
-<p class="ceja">Fase de inicio · Requisitos</p>
+<p class="ceja">Metodología RUP · Función 2 de 3</p>
+<h2>Decisión y seguridad</h2>
+</div>
+<div class="fila" style="gap:28px; align-items:flex-start">
+<div class="tarjeta entra" style="--i:0; width:430px; gap:14px">
+<p class="chip">Funciones</p>
+<div class="col" style="gap:2px"><p class="tit">Máquina de estados</p><p class="codigo">robot_core/core/fsm.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Árbitro de dos capas</p><p class="codigo">robot_core/core/arbitro.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Enlace, tiempos límite y estado global</p><p class="codigo">robot_core/core/nucleo.py</p></div>
+</div>
+<div class="tarjeta entra" style="--i:1; flex:1; gap:12px">
+<p class="chip">Pruebas unitarias · 58</p>
+<ul class="lista">
+<li>Arranca en Seguir y dice la frase una sola vez</li>
+<li>Seguir → Perdida → Seguir; una oclusión corta no llega a decir “perdido”</li>
+<li>Señal dura 3 s y luego da la vuelta</li>
+<li>Navegación gana a seguimiento en el mismo ciclo</li>
+<li>Wi-Fi caído: congela el estado y al volver retoma</li>
+<li>STOP gana siempre; LIMIT solo recorta la velocidad</li>
+<li>Sin odometría o con navegación muda: se detiene a los 300 ms</li>
+</ul>
+<p class="codigo">robot_core/tests/test_core_fsm.py · test_core_arbitro.py · test_core_nucleo.py</p>
+</div>
+<div class="tarjeta activa entra" style="--i:2; flex:1; gap:12px">
+<p class="chip">Pruebas de integración · 10</p>
+<ul class="lista">
+<li>Recorrido completo con una columna en la ida: la vuelta pasa por el rodeo</li>
+<li>En Guiar, un obstáculo fijo nuevo se rodea y vuelve a la ruta</li>
+<li>En Guiar, algo que se mueve: espera y sigue sin repetir la frase</li>
+<li>En Seguir, una caja fija: navegación toma el control y lo devuelve</li>
+<li>Acercarse no esquiva el soporte de la etiqueta (falla real del 30 nov)</li>
+</ul>
+<p class="codigo">robot_core/tests/test_core_integracion.py</p>
+</div>
+</div>
+
+</section>
+</div><p class="notas-orador"><b>Diapositiva 4.</b> La segunda función es el núcleo que corre en la Raspberry Pi. Las pruebas unitarias revisan la tabla de la máquina de estados, cada modo del árbitro y los tiempos límite, sin necesidad del robot: el núcleo ni siquiera importa ROS, y hay una prueba que lo comprueba. Las de integración juntan el núcleo con la navegación en un mundo simulado y recorren situaciones completas. La última nació de un ensayo real: a 0,6 metros de la etiqueta de la esquina, la evasión confundía el soporte con un obstáculo y el robot oscilaba.</p><div class="diapo" id="func_navegacion"><section id="func_navegacion" class="osc">
+<div class="encabezado">
+<p class="ceja">Metodología RUP · Función 3 de 3</p>
+<h2>Navegación</h2>
+</div>
+<div class="fila" style="gap:28px; align-items:flex-start">
+<div class="tarjeta entra" style="--i:0; width:430px; gap:14px">
+<p class="chip">Funciones</p>
+<div class="col" style="gap:2px"><p class="tit">Grilla y bloqueo dinámico</p><p class="codigo">core/navegacion_social.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Histograma de campo vectorial</p><p class="codigo">core/vfh.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Camino con A estrella</p><p class="codigo">core/planificador.py</p></div>
+<div class="col" style="gap:2px"><p class="tit">Maniobra de la esquina y ruta de vuelta</p><p class="codigo">core/maniobra.py</p></div>
+</div>
+<div class="tarjeta entra" style="--i:1; flex:1; gap:12px">
+<p class="chip">Pruebas unitarias · 52</p>
+<ul class="lista">
+<li>Algo que aparece en el corredor bloquea; se libera tras 0,5 s libre</li>
+<li>La persona seguida dentro del corredor no bloquea</li>
+<li>Un hueco menor que el robot no pasa; histéresis entre umbrales</li>
+<li>El plan elige el hueco ancho y prefiere lo conocido cerca de la ruta</li>
+<li>Sin paso, el plan responde “ninguno” y tarda poco</li>
+<li>Sin camino, sigue con la vuelta de respaldo (falla real del 1 dic)</li>
+<li>La ruta de vuelta borra los rodeos</li>
+</ul>
+<p class="codigo">test_core_navegacion_social.py · test_core_vfh.py · test_core_planificador.py · test_core_maniobra.py</p>
+</div>
+<div class="tarjeta activa entra" style="--i:2; flex:1; gap:12px">
+<p class="chip">Pruebas de integración · 16</p>
+<ul class="lista">
+<li>Diagonal completa en 6 escenarios con cajas: sin choques, persona a menos de 1,5 m</li>
+<li>Algo nuevo que aparece junto a las cajas sí bloquea</li>
+<li>Diagonal completa con personas cruzando</li>
+<li>Alguien quieto que echa a andar delante: para y pide permiso</li>
+<li>Si alguien tapa la etiqueta, espera en vez de buscar</li>
+</ul>
+<p class="codigo">test_core_varios_obstaculos.py · test_core_personas.py</p>
+</div>
+</div>
+
+</section>
+</div><p class="notas-orador"><b>Diapositiva 5.</b> La tercera función es la navegación. Las pruebas unitarias revisan cada algoritmo por separado: la grilla, el histograma de campo vectorial y el planificador. Las de integración recorren la diagonal completa, ida y vuelta, en un mundo simulado con varias cajas y con personas que cruzan, y comprueban las reglas del examen: ningún choque, la persona nunca a más de 1,5 metros y la llegada a menos de 30 centímetros del inicio. Los archivos de prueba están en software/robot_core/tests.</p><div class="diapo" id="problema"><section id="problema" class="osc">
+<div class="encabezado">
+<p class="ceja">RUP · Fase de inicio · Requisitos</p>
 <h2>El problema: seguir a una persona y después guiarla</h2>
 </div>
 <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:24px">
@@ -265,8 +323,8 @@ section.osc table { color: var(--texto-osc); }
 <p class="desc">Seguir hasta la esquina lejana y guiar de vuelta con la persona detrás</p>
 </div>
 <div class="tarjeta entra" style="--i:3">
-<p class="numero" style="font-size:76px">10 cm</p>
-<p class="desc">Pilas de tabletas en el piso, maletines que se mueven y 2 o 3 personas caminando</p>
+<p class="numero" style="font-size:76px">2 – 3</p>
+<p class="desc">Personas caminando por la sala, además de cajas y maletines que se pueden mover</p>
 </div>
 </div>
 <div class="col entra" style="--i:4; gap:18px">
@@ -276,9 +334,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 4.</b> Estas son las reglas del examen, tomadas de la rúbrica del profesor. Las faltas graves restan medio punto: chocar sin maniobra de evasión, perder el enlace con la persona o perderse en la fase 2. Todo lo que sigue en la presentación responde a uno de estos requisitos.</p><div class="diapo" id="requisitos"><section id="requisitos">
+</div><p class="notas-orador"><b>Diapositiva 6.</b> Estas son las reglas del examen, tomadas de la rúbrica del profesor. Las faltas graves restan medio punto: chocar sin maniobra de evasión, perder el enlace con la persona o perderse en la fase 2. Todo lo que sigue en la presentación responde a uno de estos requisitos.</p><div class="diapo" id="requisitos"><section id="requisitos">
 <div class="encabezado">
-<p class="ceja">Fase de inicio · Trazabilidad</p>
+<p class="ceja">RUP · Fase de inicio · Trazabilidad</p>
 <h2>Requisito → decisión de diseño → prueba</h2>
 </div>
 <table class="funde" style="font-size:26px">
@@ -292,9 +350,9 @@ section.osc table { color: var(--texto-osc); }
 </table>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 5.</b> Esta tabla es la trazabilidad que pide el proceso: de cada requisito a una decisión de diseño y de ahí a una prueba. Las 42 pruebas de navegación suman la navegación social, el planificador y los escenarios con varios obstáculos. El máximo de 1,41 metros sale de las 30 corridas simuladas del control convencional.</p><div class="diapo" id="hardware"><section id="hardware" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 7.</b> Esta tabla es la trazabilidad que pide el proceso: de cada requisito a una decisión de diseño y de ahí a una prueba. Las 42 pruebas de navegación suman la navegación social, el planificador y los escenarios con varios obstáculos. El máximo de 1,41 metros sale de las 30 corridas simuladas del control convencional.</p><div class="diapo" id="hardware"><section id="hardware" class="osc">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Análisis y diseño</p>
+<p class="ceja">RUP · Fase de elaboración · Análisis y diseño</p>
 <h2>Estructura del robot</h2>
 </div>
 <div class="fila" style="gap:28px">
@@ -302,7 +360,7 @@ section.osc table { color: var(--texto-osc); }
 <p class="chip">Percepción</p>
 <div class="col" style="gap:4px"><p class="tit">Intel RealSense D415</p><p class="desc">Al frente, a 9,8 cm del piso: imagen y profundidad</p></div>
 <div class="col" style="gap:4px"><p class="tit">Logitech C270</p><p class="desc">Atrás: confirma que la persona sigue al robot en la fase 2</p></div>
-<div class="col" style="gap:4px"><p class="tit">Láser LD19</p><p class="desc">360°, a 16 cm del piso: no alcanza a ver las pilas de 10 cm</p></div>
+<div class="col" style="gap:4px"><p class="tit">Láser LD19</p><p class="desc">360°, a 16 cm del piso, 10 barridos por segundo</p></div>
 <div class="col" style="gap:4px"><p class="tit">Unidad de medición inercial BNO055</p><p class="desc">Rumbo del robot</p></div>
 </div>
 <div class="tarjeta entra" style="--i:1; flex:1; gap:18px">
@@ -320,9 +378,9 @@ section.osc table { color: var(--texto-osc); }
 <p class="codigo">Montaje de cámaras y láser: software/src/bringup/config/social_nav.yaml · lista de piezas: hardware/bill_of_materials.md</p>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 6.</b> La cámara de profundidad va abajo para ver las pilas de tabletas que el láser no alcanza a ver. La cámara trasera existe por una regla del examen: en la fase 2 el robot tiene que comprobar todo el tiempo que la persona lo sigue. El trabajo pesado de visión corre en el computador portátil y la Raspberry Pi se queda con lo que no puede fallar: el núcleo, la seguridad y los motores.</p><div class="diapo" id="software"><section id="software">
+</div><p class="notas-orador"><b>Diapositiva 8.</b> La cámara de profundidad va abajo para ver las pilas de tabletas que el láser no alcanza a ver. La cámara trasera existe por una regla del examen: en la fase 2 el robot tiene que comprobar todo el tiempo que la persona lo sigue. El trabajo pesado de visión corre en el computador portátil y la Raspberry Pi se queda con lo que no puede fallar: el núcleo, la seguridad y los motores.</p><div class="diapo" id="software"><section id="software">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Vista de despliegue</p>
+<p class="ceja">RUP · Fase de elaboración · Vista de despliegue</p>
 <h2>Dos computadores, un contrato</h2>
 </div>
 <!-- A 40,120,420,230  B 580,120,480,320  C 40,380,420,210  D 1240,120,384,320 -->
@@ -348,9 +406,32 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 7.</b> Esta es la vista de despliegue. El seguimiento corre en el computador: detecta las etiquetas y estima dónde está la persona. La navegación corre en la Raspberry Pi, dentro del núcleo del robot. El contrato entre las dos partes está escrito en docs/arquitectura_v2.md, así cada una se puede trabajar sin depender del interior de la otra. Hablan por una conexión de red: el núcleo manda el estado 20 veces por segundo y el computador manda comandos y eventos. El robot base, con sus motores, el filtro de Kalman extendido y el freno por láser, es el que ya teníamos del segundo corte.</p><div class="diapo" id="seguimiento"><section id="seguimiento" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 9.</b> Esta es la vista de despliegue. El seguimiento corre en el computador: detecta las etiquetas y estima dónde está la persona. La navegación corre en la Raspberry Pi, dentro del núcleo del robot. El contrato entre las dos partes está escrito en docs/arquitectura_v2.md, así cada una se puede trabajar sin depender del interior de la otra. Hablan por una conexión de red: el núcleo manda el estado 20 veces por segundo y el computador manda comandos y eventos. El robot base, con sus motores, el filtro de Kalman extendido y el freno por láser, es el que ya teníamos del segundo corte.</p><div class="diapo" id="ros_grafo"><section id="ros_grafo">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Seguimiento de la persona</p>
+<p class="ceja">RUP · Fase de elaboración · ROS 2</p>
+<h2>Grafo de nodos y tópicos de ROS 2</h2>
+</div>
+<div class="fila" style="gap:48px; align-items:flex-start">
+<img class="funde" src="media/grafo_ros.png" alt="Grafo de ROS 2 del robot en vivo: LD19 publica scan hacia freno_lidar y robot_core; robot_core publica cmd_vel hacia freno_lidar, que publica cmd_vel_safe hacia wallens_driver; wallens_driver publica odom y wallens_imu publica bno055/imu hacia ekf_filter_node, que publica odometry/filtered hacia robot_core; wallens_power publica battery_state y battery_critical hacia wallens_driver" style="width:572px; height:620px; object-fit:contain; background:#FFFFFF; border-radius:12px; border:1px solid #DCD4C4">
+<div class="col" style="flex:1; gap:22px">
+<table class="funde" style="--i:1; font-size:24px">
+<tr><th style="width:30%">Tópico</th><th style="width:32%">Publica → escucha</th><th style="width:38%">Para qué</th></tr>
+<tr><td>/scan</td><td>LD19 → freno, robot_core</td><td>Barrido del láser, 10 por segundo</td></tr>
+<tr><td>/cmd_vel</td><td>robot_core → freno_lidar</td><td>Comando que sale del árbitro</td></tr>
+<tr><td>/cmd_vel_safe</td><td>freno_lidar → driver</td><td>El mismo comando, frenado si hay algo cerca</td></tr>
+<tr><td>/odom · /bno055/imu</td><td>driver, unidad inercial → filtro</td><td>Ruedas y giroscopio</td></tr>
+<tr><td>/odometry/filtered</td><td>filtro de Kalman → robot_core</td><td>Pose del robot en el marco fijo</td></tr>
+<tr><td>/battery_state</td><td>wallens_power → driver</td><td>Voltaje y corriente de la batería</td></tr>
+</table>
+<div class="explica entra" style="--i:2"><p class="q">Cómo leerlo</p><p class="r">Óvalos: nodos (programas). Rectángulos: tópicos (canales de mensajes). Las flechas van de quien publica a quien escucha.</p></div>
+<p class="codigo">Sacado del robot en vivo el 1 dic con la API de grafo de ROS 2 y dibujado con Graphviz, como rqt_graph</p>
+</div>
+</div>
+
+</section>
+</div><p class="notas-orador"><b>Diapositiva 10.</b> Este es el grafo de ROS 2 del robot, sacado en vivo con el robot encendido. Lo importante es la cadena de seguridad: el núcleo nunca habla directo con los motores. Publica /cmd_vel, el freno por láser lo revisa con el barrido y lo reenvía como /cmd_vel_safe, y solo eso llega al driver. La pose que usa el núcleo viene del filtro de Kalman extendido, que une la odometría de las ruedas con la unidad inercial. Las cámaras no pasan por ROS: el lector de cámaras en C++ se las entrega al núcleo directamente, para no gastar procesador de la Raspberry Pi.</p><div class="diapo" id="seguimiento"><section id="seguimiento" class="osc">
+<div class="encabezado">
+<p class="ceja">RUP · Fase de elaboración · Seguimiento de la persona</p>
 <h2>Cómo el robot sigue a la persona</h2>
 </div>
 <div class="fila" style="gap:56px; align-items:flex-start">
@@ -368,9 +449,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 8.</b> El seguimiento corre en el computador portátil. La fórmula de velocidad tiene dos términos: uno corrige la distancia hacia 0,9 metros y otro anticipa con la velocidad a la que se aleja la persona. El giro es proporcional al ángulo de la persona, con una zona muerta pequeña para no serpentear. Si pierde la etiqueta, primero avanza hacia donde la predicción dice que está, y luego gira buscando hacia el lado por donde salió.</p><div class="diapo" id="estados"><section id="estados" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 11.</b> El seguimiento corre en el computador portátil. La fórmula de velocidad tiene dos términos: uno corrige la distancia hacia 0,9 metros y otro anticipa con la velocidad a la que se aleja la persona. El giro es proporcional al ángulo de la persona, con una zona muerta pequeña para no serpentear. Si pierde la etiqueta, primero avanza hacia donde la predicción dice que está, y luego gira buscando hacia el lado por donde salió.</p><div class="diapo" id="estados"><section id="estados" class="osc">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Vista de comportamiento</p>
+<p class="ceja">RUP · Fase de elaboración · Vista de comportamiento</p>
 <h2>Máquina de estados: una conducta a la vez</h2>
 </div>
 <!-- fila: 0/284/568/852/1136/1420, top 40, 240x170 · abajo: Perdida 0,340,240x170  Bloqueo 520,340,480x170  Esperar 1136,340,240x170 -->
@@ -400,9 +481,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 9.</b> Hoy en el robot real recorrió Seguir, Acercarse, Señal, Dar la vuelta, Guiar y Listo en 147 segundos, con 8 bloqueos dinámicos resueltos. La tercera línea de cada caja dice quién manda los motores en ese estado; las cajas con borde de color son las que maneja navegación. Los procesos nunca fijan el estado: emiten eventos y la máquina de estados decide con su tabla de reglas. Si llegan eventos de navegación y de seguimiento en el mismo ciclo, gana navegación. Bloqueo dinámico se puede activar desde cualquier estado con movimiento.</p><div class="diapo" id="arbitro"><section id="arbitro">
+</div><p class="notas-orador"><b>Diapositiva 12.</b> Hoy en el robot real recorrió Seguir, Acercarse, Señal, Dar la vuelta, Guiar y Listo en 147 segundos, con 8 bloqueos dinámicos resueltos. La tercera línea de cada caja dice quién manda los motores en ese estado; las cajas con borde de color son las que maneja navegación. Los procesos nunca fijan el estado: emiten eventos y la máquina de estados decide con su tabla de reglas. Si llegan eventos de navegación y de seguimiento en el mismo ciclo, gana navegación. Bloqueo dinámico se puede activar desde cualquier estado con movimiento.</p><div class="diapo" id="arbitro"><section id="arbitro">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Seguridad</p>
+<p class="ceja">RUP · Fase de elaboración · Seguridad</p>
 <h2>El árbitro: quién llega a los motores</h2>
 </div>
 <div class="fila entra" style="--i:0; gap:0; align-items:center">
@@ -438,9 +519,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 10.</b> El árbitro tiene dos capas. La de misión mira el estado actual y decide qué fuente tiene la autoridad: en Seguir manda seguimiento, en Guiar manda navegación. La de seguridad está siempre activa y aplica el modo que pide navegación en el mismo ciclo. Debajo de todo está el freno por láser del robot base, que detiene el robot aunque nuestro software fallara.</p><div class="diapo" id="nav_sensores"><section id="nav_sensores" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 13.</b> El árbitro tiene dos capas. La de misión mira el estado actual y decide qué fuente tiene la autoridad: en Seguir manda seguimiento, en Guiar manda navegación. La de seguridad está siempre activa y aplica el modo que pide navegación en el mismo ciclo. Debajo de todo está el freno por láser del robot base, que detiene el robot aunque nuestro software fallara.</p><div class="diapo" id="nav_sensores"><section id="nav_sensores" class="osc">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Navegación 1 de 4</p>
+<p class="ceja">RUP · Fase de elaboración · Navegación 1 de 4</p>
 <h2>¿Con qué navegamos?</h2>
 </div>
 <div class="fila" style="gap:56px; align-items:flex-start">
@@ -452,15 +533,15 @@ section.osc table { color: var(--texto-osc); }
 </div>
 <div class="col" style="flex:1; gap:22px">
 <div class="explica entra" style="--i:1"><p class="q">¿Qué es la odometría?</p><p class="r">Contar cuánto giró cada rueda para saber cuánto avanzó y giró el robot. La unidad inercial corrige el rumbo cuando las ruedas patinan.</p></div>
-<div class="explica entra" style="--i:2"><p class="q">¿Y las pilas de 10 cm?</p><p class="r">Quedan por debajo del láser. En la ida el robot pisa por donde caminó la persona, y en la vuelta repite la ruta de ida, que ya estaba libre.</p></div>
+<div class="explica entra" style="--i:2"><p class="q">¿Y lo que queda bajo el láser?</p><p class="r">El láser no lo ve. En la ida el robot pisa por donde caminó la persona, y en la vuelta repite la ruta de ida, que ya estaba libre.</p></div>
 <div class="explica entra" style="--i:3"><p class="q">¿Qué es el marco fijo?</p><p class="r">Un sistema de coordenadas pegado al piso, con origen donde arrancó el robot. Todo el mapa se guarda ahí.</p></div>
 </div>
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 11.</b> Esta es la respuesta a con qué navegamos: el láser y la odometría. El láser da la forma de lo que hay alrededor; la odometría dice dónde está el robot para poner cada punto del láser en el mapa. La persona estimada sirve para apuntar el corredor de obstáculos hacia ella. Somos honestos con la cámara de profundidad: llega a la Raspberry Pi y ya la grabamos para el video, pero integrarla a la grilla es lo siguiente. Por eso las pilas bajas se evitan siguiendo el camino de la persona y repitiendo la ruta de ida.</p><div class="diapo" id="nav_grilla"><section id="nav_grilla">
+</div><p class="notas-orador"><b>Diapositiva 14.</b> Esta es la respuesta a con qué navegamos: el láser y la odometría. El láser da la forma de lo que hay alrededor; la odometría dice dónde está el robot para poner cada punto del láser en el mapa. La persona estimada sirve para apuntar el corredor de obstáculos hacia ella. Somos honestos con la cámara de profundidad: llega a la Raspberry Pi y ya la grabamos para el video, pero integrarla a la grilla es lo siguiente. Por eso las pilas bajas se evitan siguiendo el camino de la persona y repitiendo la ruta de ida.</p><div class="diapo" id="nav_grilla"><section id="nav_grilla">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Navegación 2 de 4</p>
+<p class="ceja">RUP · Fase de elaboración · Navegación 2 de 4</p>
 <h2>La grilla: lo que está quieto y lo que se mueve</h2>
 </div>
 <div class="fila" style="gap:48px; align-items:flex-start">
@@ -484,9 +565,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 12.</b> La grilla es lo que hicimos en navegación. Cada celda guarda cuándo se ocupó y cuándo se vio libre por última vez. Si algo aparece donde hace un momento había espacio libre, es dinámico: una persona o un maletín que se movió, y el robot para y dice "Permiso". Si lleva un segundo quieto fuera del corredor, es estático y se esquiva. La memoria de 30 segundos fue una corrección del ensayo real: los rayos que pasan rozando una caja la borraban, y al volver a verla parecía nueva.</p><div class="diapo" id="nav_vfh"><section id="nav_vfh" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 15.</b> La grilla es lo que hicimos en navegación. Cada celda guarda cuándo se ocupó y cuándo se vio libre por última vez. Si algo aparece donde hace un momento había espacio libre, es dinámico: una persona o un maletín que se movió, y el robot para y dice "Permiso". Si lleva un segundo quieto fuera del corredor, es estático y se esquiva. La memoria de 30 segundos fue una corrección del ensayo real: los rayos que pasan rozando una caja la borraban, y al volver a verla parecía nueva.</p><div class="diapo" id="nav_vfh"><section id="nav_vfh" class="osc">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Navegación 3 de 4</p>
+<p class="ceja">RUP · Fase de elaboración · Navegación 3 de 4</p>
 <h2>Ida: histograma de campo vectorial</h2>
 </div>
 <div class="fila" style="gap:56px; align-items:flex-start">
@@ -506,9 +587,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 13.</b> En la ida, si hay cajas fijas en el corredor hacia la persona, navegación toma el control con el modo de reemplazo y esquiva con el histograma de campo vectorial. Cada obstáculo se agranda con el tamaño del robot, así un sector libre significa que cabe el robot entero. La histéresis evita que el robot dude entre dos huecos. En el dibujo, la persona está justo detrás de un obstáculo, así que el robot escoge el hueco libre más cercano a ella. Cuando el corredor queda libre medio segundo, vuelve el seguimiento.</p><div class="diapo" id="nav_plan"><section id="nav_plan">
+</div><p class="notas-orador"><b>Diapositiva 16.</b> En la ida, si hay cajas fijas en el corredor hacia la persona, navegación toma el control con el modo de reemplazo y esquiva con el histograma de campo vectorial. Cada obstáculo se agranda con el tamaño del robot, así un sector libre significa que cabe el robot entero. La histéresis evita que el robot dude entre dos huecos. En el dibujo, la persona está justo detrás de un obstáculo, así que el robot escoge el hueco libre más cercano a ella. Cuando el corredor queda libre medio segundo, vuelve el seguimiento.</p><div class="diapo" id="nav_plan"><section id="nav_plan">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Navegación 4 de 4</p>
+<p class="ceja">RUP · Fase de elaboración · Navegación 4 de 4</p>
 <h2>Vuelta: camino planeado con A estrella</h2>
 </div>
 <div class="fila" style="gap:48px; align-items:flex-start">
@@ -530,9 +611,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 14.</b> En la primera prueba real de la fase 2, el robot giraba en el sitio para seguir la ruta de ida y la persona se salía del cuadro de la cámara trasera: 44 de 111 segundos girando. Ahora la vuelta usa un mapa de toda la diagonal y planea un camino. El costo prefiere lo ya visto, lo cercano a la ruta de ida y los huecos anchos. El camino se sigue en curva, y el robot solo gira quieto si el camino queda detrás. A la derecha está la vuelta real, cuatro veces más rápido.</p><div class="diapo" id="neuronal"><section id="neuronal" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 17.</b> En la primera prueba real de la fase 2, el robot giraba en el sitio para seguir la ruta de ida y la persona se salía del cuadro de la cámara trasera: 44 de 111 segundos girando. Ahora la vuelta usa un mapa de toda la diagonal y planea un camino. El costo prefiere lo ya visto, lo cercano a la ruta de ida y los huecos anchos. El camino se sigue en curva, y el robot solo gira quieto si el camino queda detrás. A la derecha está la vuelta real, cuatro veces más rápido.</p><div class="diapo" id="neuronal"><section id="neuronal" class="osc">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Estructuras neuronales</p>
+<p class="ceja">RUP · Fase de elaboración · Estructuras neuronales</p>
 <h2>Arquitectura neuronal de navegación</h2>
 </div>
 <!-- módulos 0,{40,164,288,412},760x100 (centros 90,214,338,462) · bus x 840 · selección 920,70,460x170 · rumbo 920,300,460x170 · salida 1460,210,204x120 -->
@@ -561,9 +642,9 @@ section.osc table { color: var(--texto-osc); }
 <p class="codigo">neural/models/ · neural_field.py · leaky_integrator.py · motion_detector.py · corner_detector.py · behaviour_selector.py · attractor_dynamics.py → todo unido en social_nav_net.py</p>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 15.</b> Todo el control de las dos fases se puede expresar con estructuras neuronales escritas a mano, sin librerías de aprendizaje automático, solo con NumPy. El campo neuronal dinámico de Amari guarda la dirección de la persona: si alguien se cruza, el pico no salta, y si la persona se tapa un momento, el campo la recuerda. Los integradores con fuga, de Usher y McClelland, evitan declarar perdido el enlace por un solo cuadro. Los detectores de Reichardt con una neurona de habituación ceden el paso a quien se cruza, pero no para siempre. La dinámica de atractores de Schöner y Bicho hace que la meta atraiga el rumbo y los obstáculos lo repelan. La selección de comportamiento, inspirada en los ganglios basales, mantiene una sola conducta a la vez y recuerda la fase con una neurona biestable.</p><div class="diapo" id="red_grafo"><section id="red_grafo" class="osc" style="gap:20px">
+</div><p class="notas-orador"><b>Diapositiva 18.</b> Todo el control de las dos fases se puede expresar con estructuras neuronales escritas a mano, sin librerías de aprendizaje automático, solo con NumPy. El campo neuronal dinámico de Amari guarda la dirección de la persona: si alguien se cruza, el pico no salta, y si la persona se tapa un momento, el campo la recuerda. Los integradores con fuga, de Usher y McClelland, evitan declarar perdido el enlace por un solo cuadro. Los detectores de Reichardt con una neurona de habituación ceden el paso a quien se cruza, pero no para siempre. La dinámica de atractores de Schöner y Bicho hace que la meta atraiga el rumbo y los obstáculos lo repelan. La selección de comportamiento, inspirada en los ganglios basales, mantiene una sola conducta a la vez y recuerda la fase con una neurona biestable.</p><div class="diapo" id="red_grafo"><section id="red_grafo" class="osc" style="gap:20px">
 <div class="encabezado" style="gap:8px">
-<p class="ceja">Fase de elaboración · La red que implementamos</p>
+<p class="ceja">RUP · Fase de elaboración · La red que implementamos</p>
 <h2>Grafo de la red de selección de conducta</h2>
 </div>
 <div class="funde" style="position:relative; width:1664px; height:690px">
@@ -589,9 +670,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 16.</b> Este es el grafo con la convención del profesor: la rayita perpendicular excita y la bolita inhibe. Las seis neuronas del centro son las conductas; cada una se autoexcita, con el lazo pequeño, y todas se inhiben entre sí, así que gana una sola. Por claridad dibujamos solo las inhibiciones entre vecinas y las diagonales principales. Las entradas de la izquierda excitan la conducta que piden e inhiben las que la contradicen: por ejemplo, ver la esquina excita Señal e inhibe Seguir y Buscar. Cuando Señal gana, alimenta un integrador con fuga; a los tres segundos ese integrador enciende la neurona de fase, que se sostiene sola por autoexcitación, inhibe las conductas de la fase 1 y habilita las de la fase 2. El código está en neural/models/behaviour_selector.py y competitive_network.py.</p><div class="diapo" id="red_ecuaciones"><section id="red_ecuaciones">
+</div><p class="notas-orador"><b>Diapositiva 19.</b> Este es el grafo con la convención del profesor: la rayita perpendicular excita y la bolita inhibe. Las seis neuronas del centro son las conductas; cada una se autoexcita, con el lazo pequeño, y todas se inhiben entre sí, así que gana una sola. Por claridad dibujamos solo las inhibiciones entre vecinas y las diagonales principales. Las entradas de la izquierda excitan la conducta que piden e inhiben las que la contradicen: por ejemplo, ver la esquina excita Señal e inhibe Seguir y Buscar. Cuando Señal gana, alimenta un integrador con fuga; a los tres segundos ese integrador enciende la neurona de fase, que se sostiene sola por autoexcitación, inhibe las conductas de la fase 1 y habilita las de la fase 2. El código está en neural/models/behaviour_selector.py y competitive_network.py.</p><div class="diapo" id="red_ecuaciones"><section id="red_ecuaciones">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · La red en ecuaciones</p>
+<p class="ceja">RUP · Fase de elaboración · La red en ecuaciones</p>
 <h2>Cómo decide la red</h2>
 </div>
 <div class="fila" style="gap:28px; align-items:flex-start">
@@ -619,9 +700,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 17.</b> La primera ecuación es la de los acumuladores en competencia de Usher y McClelland: un término de fuga, la entrada, una autoexcitación pequeña y la inhibición de las demás. Con beta mayor que uno menos alfa sobrevive una sola. Las entradas son productos de condiciones entre cero y uno; el 0,9 de Buscar y Esperar hace que, en empate, gane la conducta activa. La neurona de fase es biestable: una vez encendida, su propia autoexcitación la mantiene encendida aunque la entrada desaparezca.</p><div class="diapo" id="neuronal_resultados"><section id="neuronal_resultados">
+</div><p class="notas-orador"><b>Diapositiva 20.</b> La primera ecuación es la de los acumuladores en competencia de Usher y McClelland: un término de fuga, la entrada, una autoexcitación pequeña y la inhibición de las demás. Con beta mayor que uno menos alfa sobrevive una sola. Las entradas son productos de condiciones entre cero y uno; el 0,9 de Buscar y Esperar hace que, en empate, gane la conducta activa. La neurona de fase es biestable: una vez encendida, su propia autoexcitación la mantiene encendida aunque la entrada desaparezca.</p><div class="diapo" id="neuronal_resultados"><section id="neuronal_resultados">
 <div class="encabezado">
-<p class="ceja">Fase de elaboración · Validación en simulación</p>
+<p class="ceja">RUP · Fase de elaboración · Validación en simulación</p>
 <h2>Arquitectura neuronal: probada en MuJoCo</h2>
 </div>
 <div class="fila" style="gap:56px; align-items:flex-start">
@@ -644,40 +725,9 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 18.</b> Una prueba por módulo antes de juntarlo todo: cada neurona tiene su experimento con criterios de aprobación. En simulación la arquitectura completa termina 7 de 8 corridas; las faltas graves salen todas de una sola semilla, donde la odometría se desvía tras rozar una pila. Quitar la memoria del campo es lo que más daño hace. Somos honestos con el estado: en el robot real hoy corre el control convencional que mostramos antes.</p><div class="diapo" id="pruebas"><section id="pruebas" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 21.</b> Una prueba por módulo antes de juntarlo todo: cada neurona tiene su experimento con criterios de aprobación. En simulación la arquitectura completa termina 7 de 8 corridas; las faltas graves salen todas de una sola semilla, donde la odometría se desvía tras rozar una pila. Quitar la memoria del campo es lo que más daño hace. Somos honestos con el estado: en el robot real hoy corre el control convencional que mostramos antes.</p><div class="diapo" id="iteraciones"><section id="iteraciones">
 <div class="encabezado">
-<p class="ceja">Fase de construcción · Pruebas</p>
-<h2>Probado antes de tocar el robot</h2>
-</div>
-<div class="fila" style="gap:72px; align-items:flex-start">
-<div class="col" style="width:520px; gap:24px">
-<p class="numero entra" style="--i:0; font-size:160px">214</p>
-<p class="cuerpo entra" style="--i:1">pruebas automáticas en 18 archivos; todas corren en un minuto</p>
-<div class="col entra" style="--i:2; gap:14px">
-<p class="pastilla">Experimentos neuronales: 6 de 7</p>
-<p class="pastilla">Simulación: 30 de 30 corridas</p>
-<p class="pastilla">Grabaciones repetibles sin robot</p>
-</div>
-</div>
-<div class="col" style="flex:1; gap:10px">
-<div class="barra-fila"><p class="barra-nom">Máquina de estados</p><div class="barra" style="--i:0; width:620px"></div><p class="barra-val">33</p></div>
-<div class="barra-fila"><p class="barra-nom">Seguimiento</p><div class="barra" style="--i:1; width:564px"></div><p class="barra-val">30</p></div>
-<div class="barra-fila"><p class="barra-nom">Navegación social</p><div class="barra" style="--i:2; width:526px"></div><p class="barra-val">28</p></div>
-<div class="barra-fila"><p class="barra-nom">Núcleo</p><div class="barra" style="--i:3; width:244px"></div><p class="barra-val">13</p></div>
-<div class="barra-fila"><p class="barra-nom">Árbitro</p><div class="barra" style="--i:4; width:226px"></div><p class="barra-val">12</p></div>
-<div class="barra-fila"><p class="barra-nom">Integración (computador)</p><div class="barra" style="--i:5; width:207px"></div><p class="barra-val">11</p></div>
-<div class="barra-fila"><p class="barra-nom">Integración (robot)</p><div class="barra" style="--i:6; width:188px"></div><p class="barra-val">10</p></div>
-<div class="barra-fila"><p class="barra-nom">Estimación de la persona</p><div class="barra" style="--i:7; width:188px"></div><p class="barra-val">10</p></div>
-<div class="barra-fila"><p class="barra-nom">Otros 10 archivos</p><p class="barra-val">67 más: planificador, cruces, grabador</p></div>
-<div class="explica entra" style="--i:4; margin-top:12px"><p class="q">En palabras simples</p><p class="r">Prueba unitaria: revisa una pieza sola con datos inventados. Prueba de regresión: repite un error que ya pasó para que no vuelva.</p></div>
-<p class="codigo">cd software && pc/.venv/bin/python -m pytest</p>
-</div>
-</div>
-
-</section>
-</div><p class="notas-orador"><b>Diapositiva 19.</b> El script de despliegue corre todas las pruebas antes de copiar a la Pi. La pirámide de pruebas: pruebas unitarias por módulo, pruebas de integración con la diagonal completa y varios obstáculos, experimentos de cada neurona, simulación en MuJoCo y, al final, el robot real. Las grabaciones del robot se pueden volver a pasar en el computador sin mover nada, así un error del ensayo se reproduce en la mesa. La última barra agrupa diez archivos pequeños, entre ellos el planificador, el histograma de campo vectorial, las personas cruzando y el grabador de la nube de puntos.</p><div class="diapo" id="iteraciones"><section id="iteraciones">
-<div class="encabezado">
-<p class="ceja">Fase de construcción · Iteraciones</p>
+<p class="ceja">RUP · Fase de construcción · Iteraciones</p>
 <h2>Iteraciones: falla → corrección → prueba</h2>
 </div>
 <table class="funde" style="font-size:26px">
@@ -691,9 +741,9 @@ section.osc table { color: var(--texto-osc); }
 <p class="codigo">Grabaciones: software/pc/grabaciones/ · reproducir sin robot: pc/seguir.py --reproducir CARPETA</p>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 20.</b> Esto es lo que más se parece al espíritu del proceso: iteraciones cortas, y cada una termina con algo verificable. La segunda fila es la más importante: en la primera prueba real de la fase 2, de 111 segundos guiando, 44 fueron girando en el sitio, y la cámara trasera perdía a la persona. Con el camino planeado ya no gira en el sitio salvo que el camino quede detrás. La última fila sigue abierta: la rúbrica no permite usar el Wi-Fi de la universidad, así que vamos a ensayar la red propia de la Pi.</p><div class="diapo" id="prueba_real"><section id="prueba_real" class="osc">
+</div><p class="notas-orador"><b>Diapositiva 22.</b> Esto es lo que más se parece al espíritu del proceso: iteraciones cortas, y cada una termina con algo verificable. La segunda fila es la más importante: en la primera prueba real de la fase 2, de 111 segundos guiando, 44 fueron girando en el sitio, y la cámara trasera perdía a la persona. Con el camino planeado ya no gira en el sitio salvo que el camino quede detrás. La última fila sigue abierta: la rúbrica no permite usar el Wi-Fi de la universidad, así que vamos a ensayar la red propia de la Pi.</p><div class="diapo" id="prueba_real"><section id="prueba_real" class="osc">
 <div class="encabezado">
-<p class="ceja">Fase de transición · Despliegue</p>
+<p class="ceja">RUP · Fase de transición · Despliegue</p>
 <h2>El recorrido completo en el robot real</h2>
 </div>
 <div class="fila" style="gap:56px; align-items:flex-start">
@@ -707,39 +757,13 @@ section.osc table { color: var(--texto-osc); }
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 21.</b> Este es el ensayo de hoy, tres veces más rápido. La nube de puntos la grabó la propia Raspberry Pi mientras el robot trabajaba: en un hilo aparte que, si el disco se atrasa, suelta cuadros en lugar de frenar el control. Al final, en el computador, se arma el video con la nube acumulada, el láser, la trayectoria y la cámara sincronizada. La persona caminando no deja estela porque lo que la cámara vuelve a ver vacío se borra.</p><div class="diapo" id="dron"><section id="dron" class="osc" data-transition="fade" style="padding:0">
+</div><p class="notas-orador"><b>Diapositiva 23.</b> Este es el ensayo de hoy, tres veces más rápido. La nube de puntos la grabó la propia Raspberry Pi mientras el robot trabajaba: en un hilo aparte que, si el disco se atrasa, suelta cuadros en lugar de frenar el control. Al final, en el computador, se arma el video con la nube acumulada, el láser, la trayectoria y la cámara sincronizada. La persona caminando no deja estela porque lo que la cámara vuelve a ver vacío se borra.</p><div class="diapo" id="dron"><section id="dron" class="osc" data-transition="fade" style="padding:0">
 <video src="media/dron_360.mp4" poster="media/dron_360.gif" autoplay loop muted playsinline alt="Vista de dron que gira 360 grados alrededor del mapa 3D completo del recorrido: paredes, cajas y la trayectoria de ida y vuelta del robot" style="position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:cover"></video>
 <div class="funde" style="--i:3; position:absolute; left:128px; top:744px; width:980px; box-sizing:border-box; padding:28px 36px; border-radius:18px; background:rgba(13, 21, 36, .8); display:flex; flex-direction:column; gap:10px">
-<p class="ceja">Fase de transición · Vista 360</p>
+<p class="ceja">RUP · Fase de transición · Vista 360</p>
 <p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:44px; font-weight:600; line-height:1.15; color:#EAF0F6">El mapa completo, visto como un dron</p>
 <p class="etq">Nube de la D415, láser y trayectoria de ida y vuelta, grabados por el robot</p>
 </div>
 
 </section>
-</div><p class="notas-orador"><b>Diapositiva 22.</b> Esta es la toma final. Todo lo que se ve lo midió el robot durante el recorrido real: las paredes de la sala, las pilas de cajas que esquivó y, en azul claro, su trayectoria de ida y de vuelta. Los colores de la nube indican la altura: azul cerca del piso y rojo más arriba. Dejar unos segundos en silencio para que se vea la vuelta completa.</p><div class="diapo" id="cierre"><section id="cierre">
-<div class="encabezado">
-<p class="ceja">Fase de transición · Lo que sigue</p>
-<h2>Lo que falta y lo que aprendimos</h2>
-</div>
-<div class="fila" style="gap:32px">
-<div class="tarjeta entra" style="--i:0; flex:1; gap:16px">
-<p class="chip">Pendiente antes del examen</p>
-<ul class="lista" style="font-size:28px">
-<li>Etiquetas del pecho y la espalda a la altura del cinturón, para que la C270 las vea</li>
-<li>Ensayar la red propia de la Pi: la rúbrica no permite el Wi-Fi de la universidad</li>
-<li>Llevar la arquitectura neuronal del simulador al robot real</li>
-</ul>
-</div>
-<div class="tarjeta activa entra" style="--i:1; flex:1; gap:16px">
-<p class="chip">Lo que aprendimos</p>
-<ul class="lista" style="font-size:28px">
-<li>Validar cada pieza sola antes de juntarlas</li>
-<li>Una prueba automática por cada falla real</li>
-<li>Grabar cada ensayo: un error se repite en el computador sin mover el robot</li>
-</ul>
-</div>
-</div>
-<p class="cuerpo entra" style="--i:2; margin-top:auto">Gracias. ¿Preguntas?</p>
-
-</section>
-</div><p class="notas-orador"><b>Diapositiva 23.</b> Cerrar con lo pendiente, sin esconderlo, y con lo aprendido. El proceso nos obligó a dejar algo verificable al final de cada fase, y eso es lo que permitió que el robot completara el recorrido real. Abrir a preguntas.</p><script>function z(){document.documentElement.style.setProperty('--z',Math.min(1,(innerWidth-48)/1920))}z();addEventListener('resize',z)</script></body></html>
+</div><p class="notas-orador"><b>Diapositiva 24.</b> Esta es la toma final. Todo lo que se ve lo midió el robot durante el recorrido real: las paredes de la sala, las pilas de cajas que esquivó y, en azul claro, su trayectoria de ida y de vuelta. Los colores de la nube indican la altura: azul cerca del piso y rojo más arriba. Dejar unos segundos en silencio para que se vea la vuelta completa.</p><script>function z(){document.documentElement.style.setProperty('--z',Math.min(1,(innerWidth-48)/1920))}z();addEventListener('resize',z)</script></body></html>
