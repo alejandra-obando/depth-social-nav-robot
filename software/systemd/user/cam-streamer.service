@@ -1,0 +1,12 @@
+[Unit]
+Description=cam_streamer: camaras del robot hacia el PC (TCP 5600)
+PartOf=social-nav-v2.target
+
+[Service]
+# wallens.service usa los núcleos 0 y 1; las cámaras y robot_core, el 2 y el 3.
+CPUAffinity=2 3
+ExecStart=/bin/bash -c 'source /opt/ros/jazzy/setup.bash && exec %h/social_nav/build/cam_streamer/cam_streamer'
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGINT
+TimeoutStopSec=5
