@@ -1,21 +1,21 @@
 [Unit]
-Description=robot_core: FSM, arbitro, voz y control TCP 5601 (cmd_vel)
+Description=robot_core: FSM, arbiter, voice and TCP 5601 control (cmd_vel)
 PartOf=social-nav-v2.target
 After=cam-streamer.service
 
 [Service]
 CPUAffinity=2 3
 WorkingDirectory=%h/social_nav
-# La misma red ROS que el robot base: dominio 37, descubrimiento solo en la Pi.
+# The same ROS network as the base robot: domain 37, discovery only on the Pi.
 EnvironmentFile=%h/wallens/config/ros-red.env
 EnvironmentFile=-%h/.config/wallens/peers.env
-# scripts/v2.sh escribe aquí ROBOT_CORE_ARGS (por ejemplo --dry-run).
+# scripts/v2.sh writes ROBOT_CORE_ARGS here (for example --dry-run).
 EnvironmentFile=-%h/.config/social_nav/v2.env
 RuntimeDirectory=social-nav-v2-log
 Environment=ROS_LOG_DIR=%t/social-nav-v2-log
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/bin/bash -c 'source /opt/ros/jazzy/setup.bash && exec python3 -m robot_core $$ROBOT_CORE_ARGS'
-# No se reinicia solo: si falla, el robot queda quieto hasta que una persona lo arranque.
+# It does not restart by itself: if it fails, the robot stays still until a person starts it.
 Restart=no
 KillSignal=SIGINT
 TimeoutStopSec=5

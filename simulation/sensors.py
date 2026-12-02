@@ -66,7 +66,7 @@ class Lidar:
 
 
 class DepthCamera:
-    def __init__(self, model, camera="d415_prof", fov=(65, 40), grid=(33, 11), max_range=3.0,
+    def __init__(self, model, camera="d415_depth", fov=(65, 40), grid=(33, 11), max_range=3.0,
                  min_height=0.02, noise=0.01, seed=0):
         self.cam = model.camera(camera).id
         self.max_range = max_range
@@ -155,8 +155,8 @@ class Odometry:
     """Wheel-encoder distance + IMU yaw (with a slow drift), in the start frame."""
 
     def __init__(self, model, data, slip=0.02, yaw_drift=np.radians(0.5) / 60, seed=0):
-        self.jl = model.joint("rueda1_wheel").dofadr[0]
-        self.jr = model.joint("rueda2_wheel").dofadr[0]
+        self.jl = model.joint("wheel_1").dofadr[0]
+        self.jr = model.joint("wheel_2").dofadr[0]
         self.rng = np.random.default_rng(seed)
         self.slip = slip
         self.yaw_drift = yaw_drift
@@ -179,7 +179,7 @@ class Odometry:
 
 
 def wheel_commands(v, omega, wheel_limit=8.0):
-    """Differential drive: (v, omega) -> (motor_izq, motor_der) in rad/s."""
+    """Differential drive: (v, omega) -> (motor_left, motor_right) in rad/s."""
     wl = (v - omega * TRACK / 2) / WHEEL_RADIUS
     wr = (v + omega * TRACK / 2) / WHEEL_RADIUS
     scale = max(1.0, abs(wl) / wheel_limit, abs(wr) / wheel_limit)

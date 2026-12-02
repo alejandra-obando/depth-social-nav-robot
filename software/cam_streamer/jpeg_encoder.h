@@ -1,6 +1,6 @@
-// Compresion JPEG en gris con la API libjpeg clasica (libjpeg-turbo, mismo SIMD).
+// Grey JPEG compression with the classic libjpeg API (libjpeg-turbo, same SIMD).
 #pragma once
-#include <stdio.h>  // jpeglib.h necesita FILE/size_t
+#include <stdio.h>  // jpeglib.h needs FILE/size_t
 
 #include <jpeglib.h>
 #include <csetjmp>
@@ -15,7 +15,7 @@ class JpegEncoder {
   JpegEncoder(const JpegEncoder&) = delete;
   JpegEncoder& operator=(const JpegEncoder&) = delete;
 
-  // gray: w*h bytes. Devuelve false si falla.
+  // gray: w*h bytes. Returns false on failure.
   bool encode(const uint8_t* gray, int w, int h, std::vector<uint8_t>& out) {
     jpeg_compress_struct cinfo;
     ErrMgr jerr;
@@ -26,7 +26,7 @@ class JpegEncoder {
       return false;
     }
     jpeg_create_compress(&cinfo);
-    jpeg_mem_dest(&cinfo, &buf_, &size_);  // reutiliza buf_ si alcanza
+    jpeg_mem_dest(&cinfo, &buf_, &size_);  // reuses buf_ if it is big enough
     cinfo.image_width = w;
     cinfo.image_height = h;
     cinfo.input_components = 1;

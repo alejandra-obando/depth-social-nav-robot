@@ -2,10 +2,10 @@
 # From the PC: runs the tests (nothing is copied if they fail), copies software/ to
 # ~/social_nav on the Pi (only what changed; what is deleted here is deleted there),
 # builds the four packages and, if social-nav is running, restarts it.  Then the v2
-# (docs/arquitectura_v2.md): builds cam_streamer, installs the user services of
+# (docs/architecture_v2.md): builds cam_streamer, installs the user services of
 # systemd/user.
-# Usage: software/scripts/deploy.sh [--no-tests] [--solo-v2]
-#   --solo-v2  copies and builds only robot_core, cam_streamer and the user services:
+# Usage: software/scripts/deploy.sh [--no-tests] [--v2-only]
+#   --v2-only  copies and builds only robot_core, cam_streamer and the user services:
 #              the v1 (src/, kept as a backup) is not touched.
 #   WALLENS_IP=<ip> as in the second term; otherwise the wallens repo's scripts/pi-ip.sh
 #   (WALLENS_REPO=<path>, default ../wallens-fruit-picker-robot) or wallens.local.
@@ -18,11 +18,11 @@ elif [ -x "$WALLENS_REPO/scripts/pi-ip.sh" ]; then IP=$("$WALLENS_REPO/scripts/p
 else IP=$("$HERE/scripts/pi-ip.sh" || echo wallens.local); fi
 PI=wallens@$IP
 
-TESTS=1; SOLO_V2=
+TESTS=1; V2_ONLY=
 for a in "$@"; do
   case "$a" in
     --no-tests) TESTS= ;;
-    --solo-v2) SOLO_V2=1 ;;
+    --v2-only) V2_ONLY=1 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -36,8 +36,8 @@ if [ -n "$TESTS" ]; then
 fi
 
 RSYNC=(rsync -rlpc --delete --itemize-changes --exclude __pycache__ --exclude '*.pyc' --exclude .pytest_cache
-       --exclude .venv --exclude grabaciones)
-if [ -n "$SOLO_V2" ]; then
+       --exclude .venv --exclude recordings --exclude grabaciones --exclude voice)
+if [ -n "$V2_ONLY" ]; then
   echo "== rsync (v2 only) to $PI:social_nav"
   ssh -n "$PI" "mkdir -p social_nav/systemd/user"
   for d in robot_core cam_streamer systemd/user; do

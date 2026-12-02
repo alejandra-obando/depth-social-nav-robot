@@ -1,40 +1,40 @@
 # cam_streamer
 
-Dueno de las camaras del robot (C++17, sin ROS ni OpenCV). Protocolo en `protocol.h`
-(espejo en `software/pc/protocolo.py`); contrato en `docs/arquitectura_v2.md` §4.
+Owner of the robot's cameras (C++17, no ROS, no OpenCV). Protocol in `protocol.h`
+(mirrored in `software/pc/protocol.py`); contract in `docs/architecture_v2.md` §4.
 
-- D415 (librealsense2): color 640x480 YUYV 30 fps (plano Y) + profundidad 424x240 Z16 6 fps.
-- C270 (V4L2 mmap, `/dev/cam_rear`): 640x480 YUYV 30 fps (plano Y). Solo se abre mientras `CAM_SELECT` la pida
-  (bit 1 de la máscara); en la fase 1 queda apagada y al pedirla tarda un momento en dar el primer cuadro.
-- JPEG en gris con libjpeg-turbo (API libjpeg clasica), calidad 50 por defecto.
-- Video: TCP 5600, un cliente (una conexion nueva reemplaza a la anterior); HELLO + FRAME, solo el ultimo cuadro.
-- Local: socket Unix `/tmp/cam_streamer.sock`; envia DEPTH, recibe CAM_SELECT. Sin CAM_SELECT: D415 a 25 fps.
+- D415 (librealsense2): colour 640x480 YUYV 30 fps (Y plane) + depth 424x240 Z16 6 fps.
+- C270 (V4L2 mmap, `/dev/cam_rear`): 640x480 YUYV 30 fps (Y plane). Only opened while `CAM_SELECT` asks for it
+  (bit 1 of the mask); in phase 1 it stays off and, when requested, takes a moment to deliver the first frame.
+- Grey JPEG with libjpeg-turbo (classic libjpeg API), quality 50 by default.
+- Video: TCP 5600, one client (a new connection replaces the previous one); HELLO + FRAME, only the latest frame.
+- Local: Unix socket `/tmp/cam_streamer.sock`; sends DEPTH, receives CAM_SELECT. Without CAM_SELECT: D415 at 25 fps.
 
-## Dependencias (apt)
+## Dependencies (apt)
 
-    sudo apt install g++ cmake libjpeg-turbo8-dev   # (libjpeg-dev tambien sirve)
-    # librealsense2 en la Pi viene de ROS Jazzy (/opt/ros/jazzy); si no, librealsense2-dev
+    sudo apt install g++ cmake libjpeg-turbo8-dev   # (libjpeg-dev also works)
+    # librealsense2 on the Pi comes from ROS Jazzy (/opt/ros/jazzy); otherwise librealsense2-dev
 
-## Compilar
+## Build
 
-    source /opt/ros/jazzy/setup.bash          # o -DCMAKE_PREFIX_PATH=/opt/ros/jazzy
+    source /opt/ros/jazzy/setup.bash          # or -DCMAKE_PREFIX_PATH=/opt/ros/jazzy
     cmake -S software/cam_streamer -B build/cam_streamer -DCMAKE_BUILD_TYPE=Release
     cmake --build build/cam_streamer -j4
 
-Solo pruebas en PC sin librealsense2: `-DCAM_STREAMER_NO_REALSENSE=ON`.
+PC-only tests without librealsense2: `-DCAM_STREAMER_NO_REALSENSE=ON`.
 
-## Ejecutar
+## Run
 
-    source /opt/ros/jazzy/setup.bash          # deja librealsense2 en LD_LIBRARY_PATH
-    build/cam_streamer/cam_streamer [--puerto 5600] [--socket /tmp/cam_streamer.sock]
-        [--calidad 50] [--mitad] [--c270-dev /dev/cam_rear] [--c270-intrinsicos c270.yaml]
-        [--sintetica]
+    source /opt/ros/jazzy/setup.bash          # puts librealsense2 in LD_LIBRARY_PATH
+    build/cam_streamer/cam_streamer [--port 5600] [--socket /tmp/cam_streamer.sock]
+        [--quality 50] [--half] [--c270-dev /dev/cam_rear] [--c270-intrinsics c270.yaml]
+        [--synthetic]
 
-- `--mitad`: decima 2x2 el plano Y a 320x240 (el HELLO ya informa tamano e intrinsecos escalados).
-- `--c270-intrinsicos`: YAML o JSON con `fx`, `fy`, `cx`, `cy` (y opcional `width`, `height`); si falta, el HELLO lleva nulos.
-- `--sintetica`: camaras falsas (gradiente) para probar sin hardware.
-- Cada 5 s imprime en stderr fps enviados y tamano medio de JPEG por camara. Ctrl+C / SIGTERM cierran limpio.
-- `t_captura_ns` es CLOCK_MONOTONIC; D415: instante de llegada del cuadro al proceso; C270: sello del driver.
-- `frame_id` cuenta cuadros capturados, asi que los saltos reflejan la decimacion.
+- `--half`: decimates the Y plane 2x2 to 320x240 (the HELLO already reports the scaled size and intrinsics).
+- `--c270-intrinsics`: YAML or JSON with `fx`, `fy`, `cx`, `cy` (and optionally `width`, `height`); if missing, the HELLO carries nulls.
+- `--synthetic`: fake cameras (gradient) to test without hardware.
+- Every 5 s it prints to stderr the fps sent and the mean JPEG size per camera. Ctrl+C / SIGTERM close cleanly.
+- `t_capture_ns` is CLOCK_MONOTONIC; D415: instant the frame arrives in the process; C270: driver stamp.
+- `frame_id` counts captured frames, so the jumps reflect the decimation.
 
-Receptor en el PC: `python3 software/pc/receptor_video.py <ip> [--ver] [--grabar dir]`.
+Receiver on the PC: `python3 software/pc/video_receiver.py <ip> [--show] [--record dir]`.

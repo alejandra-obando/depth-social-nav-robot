@@ -1,6 +1,6 @@
 """Builds the 7 m x 7 m exam room around the robot model.
 
-The robot comes unchanged from ``xml 2 cameras set.xml``; walls, tablet stacks,
+The robot comes unchanged from ``robot_two_cameras.xml``; walls, tablet stacks,
 briefcases and people are added with MjSpec, so the layout can be randomised
 per seed.
 
@@ -21,7 +21,7 @@ import mujoco
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-ROBOT_XML = HERE / "xml 2 cameras set.xml"
+ROBOT_XML = HERE / "robot_two_cameras.xml"
 
 ROOM = 7.0
 START = np.array([0.6, 0.6])

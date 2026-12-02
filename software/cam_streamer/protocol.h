@@ -1,16 +1,16 @@
-// Protocolo de cam_streamer. Debe coincidir con software/pc/protocolo.py.
+// cam_streamer protocol. Must match software/pc/protocol.py.
 //
-// Todo en little-endian. Cada mensaje: [tipo:u8][len:u32] + payload (len bytes).
+// All little-endian. Each message: [type:u8][len:u32] + payload (len bytes).
 //
-//   Canal de video (TCP, cam_streamer -> PC):
+//   Video channel (TCP, cam_streamer -> PC):
 //     HELLO (1)  payload: JSON UTF-8 {"v":1,"cams":[{"id","name","w","h","fx","fy","cx","cy"},...]}
-//                (fx/fy/cx/cy nulos si no se conocen)
-//     FRAME (2)  payload: cam_id:u8, frame_id:u32, t_captura_ns:u64 (CLOCK_MONOTONIC), jpeg gris
-//   Canal de control robot_core <-> PC (no lo usa cam_streamer; solo reserva los codigos):
+//                (fx/fy/cx/cy null if unknown)
+//     FRAME (2)  payload: cam_id:u8, frame_id:u32, t_capture_ns:u64 (CLOCK_MONOTONIC), grey jpeg
+//   robot_core <-> PC control channel (not used by cam_streamer; it only reserves the codes):
 //     STATE (3), CMD (4), EVENT (5)
-//   Socket Unix local (cam_streamer <-> robot_core):
-//     DEPTH (16)       streamer -> robot_core: t_captura_ns:u64, w:u16, h:u16, depth_scale:f32,
-//                      w*h uint16 crudos (Z16)
+//   Local Unix socket (cam_streamer <-> robot_core):
+//     DEPTH (16)       streamer -> robot_core: t_capture_ns:u64, w:u16, h:u16, depth_scale:f32,
+//                      w*h raw uint16 (Z16)
 //     CAM_SELECT (17)  robot_core -> streamer: cam_mask:u8 (bit0=d415, bit1=c270),
 //                      fps_d415:u8, fps_c270:u8
 #pragma once

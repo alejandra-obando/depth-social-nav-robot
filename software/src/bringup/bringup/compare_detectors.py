@@ -18,7 +18,7 @@ At the prompt, one line per *station* (tag placement), measured with tape from t
     r              table so far          q   finish (also Ctrl+D)
 
 For every station both detectors run on the next --frames frames (same image for both).
-Saved in ~/deteccion/compare_<date>/:
+Saved in ~/detection/compare_<date>/:
     frames.csv    one row per frame and method
     summary.csv   one row per station and method
     summary.txt   the tables printed at the end
@@ -169,7 +169,7 @@ def main(argv=None):
     ap.add_argument("--tag-size", type=float, default=0.21, help="black square side [m] (default 0.21)")
     ap.add_argument("--decimate", type=float, default=2.0, help="AprilTag quad_decimate (2.0 as on the robot)")
     ap.add_argument("--show", action="store_true", help="live window while measuring (needs a display)")
-    ap.add_argument("--out", default=str(Path.home() / "deteccion"), help="folder for the results")
+    ap.add_argument("--out", default=str(Path.home() / "detection"), help="folder for the results")
     args, _ = ap.parse_known_args(argv)                      # ignores --ros-args from ros2 run
 
     if args.camera is not None:

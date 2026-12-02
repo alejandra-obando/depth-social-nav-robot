@@ -1,90 +1,90 @@
-"""Une el núcleo con la E/S (control TCP, voz, cámaras). Lo usan el adaptador ROS y el simulado."""
+"""Joins the engine with the I/O (TCP control, voice, cameras). Used by the ROS adapter and the simulated one."""
 from __future__ import annotations
 
 import json
 import logging
 from collections import deque
 
-from . import protocolo as p
-from .core.estado import Estado, Pose
-from .core.fsm import CAMARA, CAMARA_AJUSTE
-from .core.nucleo import Nucleo
+from . import protocol as p
+from .core.engine import Engine
+from .core.fsm import CAMERA, CAMERA_FINE
+from .core.state import Pose, State
 
-PERIODO = 0.05      # lazo principal a 20 Hz
+PERIOD = 0.05       # main loop at 20 Hz
 log = logging.getLogger("robot_core")
 
 
 class Robot:
-    def __init__(self, servidor, voz, camaras=None, nucleo: Nucleo | None = None, registro: str | None = None,
-                 nube=None):
-        self.servidor, self.voz, self.camaras = servidor, voz, camaras
-        self.nube = nube                   # GrabadorNube o None (grabación de la profundidad para el video)
-        self.nucleo = nucleo or Nucleo()
+    def __init__(self, server, voice, cameras=None, engine: Engine | None = None, log_path: str | None = None,
+                 cloud=None):
+        self.server, self.voice, self.cameras = server, voice, cameras
+        self.cloud = cloud                 # CloudRecorder or None (depth recording for the video)
+        self.engine = engine or Engine()
         self._seq = 0
-        self._voces = deque(maxlen=8)      # viajan en cada STATE: perder uno no pierde la frase
-        self._n_voz = 0
-        self._previo = None
-        self._t_resumen = 0
-        self._registro = open(registro, "a", buffering=1) if registro else None
+        self._voices = deque(maxlen=8)     # they travel in every STATE: losing one does not lose the phrase
+        self._n_voice = 0
+        self._previous = None
+        self._t_summary = 0
+        self._log = open(log_path, "a", buffering=1) if log_path else None
 
     def odom(self, t_ns: int, x: float, y: float, yaw: float) -> None:
-        self.nucleo.recibir_odom(Pose(t_ns, x, y, yaw))
+        self.engine.receive_odom(Pose(t_ns, x, y, yaw))
 
-    def paso(self, t_ns: int) -> tuple[float, float]:
-        """Un tick: devuelve el (vx, w) que hay que publicar."""
-        for tipo, payload, t_rx in self.servidor.recibidos():
+    def step(self, t_ns: int) -> tuple[float, float]:
+        """One tick: returns the (vx, w) to publish."""
+        for kind, payload, t_rx in self.server.received():
             try:
-                if tipo == p.CMD:
-                    self.nucleo.recibir_cmd(p.unpack_cmd(payload), t_rx)
-                elif tipo == p.EVENT:
-                    self.nucleo.recibir_evento(*p.unpack_event(payload), t_rx)
-            except p.ProtocoloError as e:
-                log.warning("mensaje invalido del PC: %s", e)
-        prof = self.camaras.profundidad() if self.camaras is not None else None
-        if prof is not None:
-            self.nucleo.recibir_profundidad(prof)
+                if kind == p.CMD:
+                    self.engine.receive_cmd(p.unpack_cmd(payload), t_rx)
+                elif kind == p.EVENT:
+                    self.engine.receive_event(*p.unpack_event(payload), t_rx)
+            except p.ProtocolError as e:
+                log.warning("invalid message from the PC: %s", e)
+        depth = self.cameras.depth() if self.cameras is not None else None
+        if depth is not None:
+            self.engine.receive_depth(depth)
 
-        salida = self.nucleo.tick(t_ns)
-        e = salida.estado
-        for v in salida.voces:
-            self.voz.decir(v)
-            self._n_voz += 1
-            self._voces.append((self._n_voz, v))
-        if self.camaras is not None:
-            afinando = e.fsm.estado == Estado.GUIDE and self.nucleo.navegacion.afinando
-            self.camaras.seleccionar(*(CAMARA_AJUSTE if afinando else CAMARA[e.fsm.estado]))
+        out = self.engine.tick(t_ns)
+        e = out.state
+        for v in out.voices:
+            self.voice.say(v)
+            self._n_voice += 1
+            self._voices.append((self._n_voice, v))
+        if self.cameras is not None:
+            fine = e.fsm.state == State.GUIDE and self.engine.navigation.fine_tuning
+            self.cameras.select(*(CAMERA_FINE if fine else CAMERA[e.fsm.state]))
         self._seq += 1
-        odom = self.nucleo.historial_odom()
-        if self.nube is not None and prof is not None and odom:
-            self.nube.guardar(prof, odom[-1], e.fsm.estado.value, self.nucleo.ultimo_scan)
-        self.servidor.publicar(p.pack_state(e, odom, self._seq, self._voces))
-        self._anotar(e, odom, t_ns)
-        return e.cmd_final.vx, e.cmd_final.w
+        odom = self.engine.odom_history()
+        if self.cloud is not None and depth is not None and odom:
+            self.cloud.save(depth, odom[-1], e.fsm.state.value, self.engine.last_scan)
+        self.server.publish(p.pack_state(e, odom, self._seq, self._voices))
+        self._note(e, odom, t_ns)
+        return e.final_cmd.vx, e.final_cmd.w
 
-    def cerrar(self) -> None:
-        self.servidor.cerrar()
-        if self.camaras is not None:
-            self.camaras.cerrar()
-        if self.nube is not None:
-            self.nube.cerrar()
-        if self._registro:
-            self._registro.close()
+    def close(self) -> None:
+        self.server.close()
+        if self.cameras is not None:
+            self.cameras.close()
+        if self.cloud is not None:
+            self.cloud.close()
+        if self._log:
+            self._log.close()
 
-    def _anotar(self, e, odom, t_ns):
-        clave = (e.fsm.estado, e.fsm.congelado)
-        if clave != self._previo:
-            log.info("FSM: %s%s", e.fsm.estado.value, " (congelada, sin enlace)" if e.fsm.congelado else "")
-            self._previo = clave
-        if t_ns - self._t_resumen >= 2_000_000_000:
-            self._t_resumen = t_ns
-            s = e.salud
-            log.info("%s cmd=(%.3f, %.3f) origen=%s edad_cmd=%s odom=%s latencia=%s ms descartados=%d",
-                     e.fsm.estado.value, e.cmd_final.vx, e.cmd_final.w, e.cmd_final.origen,
-                     _seg(s.edad_cmd), _seg(s.edad_odom),
-                     "-" if s.latencia_ms is None else f"{s.latencia_ms:.0f}", self.nucleo.descartados)
-        if self._registro:
-            self._registro.write(json.dumps(p.estado_a_dict(e, odom[-1:], self._seq)) + "\n")
+    def _note(self, e, odom, t_ns):
+        key = (e.fsm.state, e.fsm.frozen)
+        if key != self._previous:
+            log.info("FSM: %s%s", e.fsm.state.value, " (frozen, no link)" if e.fsm.frozen else "")
+            self._previous = key
+        if t_ns - self._t_summary >= 2_000_000_000:
+            self._t_summary = t_ns
+            h = e.health
+            log.info("%s cmd=(%.3f, %.3f) source=%s cmd_age=%s odom=%s latency=%s ms discarded=%d",
+                     e.fsm.state.value, e.final_cmd.vx, e.final_cmd.w, e.final_cmd.source,
+                     _sec(h.cmd_age), _sec(h.odom_age),
+                     "-" if h.latency_ms is None else f"{h.latency_ms:.0f}", self.engine.discarded)
+        if self._log:
+            self._log.write(json.dumps(p.state_to_dict(e, odom[-1:], self._seq)) + "\n")
 
 
-def _seg(v):
+def _sec(v):
     return "-" if v is None else f"{v:.2f}s"

@@ -1,196 +1,196 @@
-"""FSM por eventos con tabla de reglas (docs/arquitectura_v2.md §6).
+"""Event-driven FSM with a rule table (docs/architecture_v2.md §6).
 
-Completos: la fase 1 (FOLLOW, LOST, APPROACH, SIGNAL), la vuelta (TURN_AROUND, WAIT_PERSON), la
-fase 2 (GUIDE, DONE), BLOQUEADO_DINAMICO (espera a que se despeje el corredor y vuelve al estado
-previo; mientras tanto ignora los eventos de seguimiento) y el congelado por ENLACE_CAIDO.
-Los demás estados son STUBS declarados (APPROACH_BLOCKED): tienen autoridad y cámara pero no
-comportamiento. Quien los implemente añade filas a REGLAS y TEMPORIZADORES.
+Complete: phase 1 (FOLLOW, LOST, APPROACH, SIGNAL), the turn (TURN_AROUND, WAIT_PERSON), phase 2
+(GUIDE, DONE), DYNAMIC_BLOCKED (waits until the corridor is clear and goes back to the previous state;
+meanwhile it ignores tracking events) and the freeze on LINK_DOWN.
+The other states are declared STUBS (APPROACH_BLOCKED): they have an authority and a camera but no
+behaviour. Whoever implements them adds rows to RULES and TIMERS.
 
-Reglas de un tick:
-  1. ENLACE_CAIDO congela: no avanza el tiempo, no hay temporizadores y se ignoran los demás
-     eventos. ENLACE_OK descongela y se retoma donde estaba.
-  2. Los eventos se procesan por prioridad (navegación antes que seguimiento) y hay como máximo
-     UNA transición por tick: si navegación cambia el estado, gana.
-  3. La voz la decide la FSM (reglas, temporizadores y entrada a estados).
+Rules of one tick:
+  1. LINK_DOWN freezes: time does not advance, there are no timers and every other event is ignored.
+     LINK_OK unfreezes and the FSM resumes where it was.
+  2. Events are processed by priority (navigation before tracking) and there is at most ONE
+     transition per tick: if navigation changes the state, it wins.
+  3. The FSM decides what the robot says (rules, timers and state entry).
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from .estado import Estado, InfoFsm
-from .eventos import Evento, Tipo
+from .events import Event, EventType
+from .state import FsmInfo, State
 
-T_BUSQUEDA = 1.5     # [s] en LOST antes de detenerse, hablar y barrer (§8)
-T_REPETIR = 5.0      # [s] entre frases repetidas
-T_SENAL = 3.0        # [s] que dura SIGNAL
+T_SEARCH = 1.5       # [s] in LOST before stopping, speaking and sweeping (§8)
+T_REPEAT = 5.0       # [s] between repeated phrases
+T_SIGNAL = 3.0       # [s] that SIGNAL lasts
 
-STUBS = frozenset({Estado.APPROACH_BLOCKED})
+STUBS = frozenset({State.APPROACH_BLOCKED})
 
-# Destino especial de una regla o temporizador: regresar al estado desde el que se vino (`previo`).
-VOLVER = "VOLVER"
-T_PERMISO = 4.0      # [s] en BLOQUEADO_DINAMICO antes de repetir "permiso" (una sola vez)
-T_BLOQUEO_MAX = 10.0  # [s] red de seguridad: navegación debería salir a los 8 s con OBSTACULO_LIBRE
+# Special target of a rule or timer: go back to the state it came from (`previous`).
+BACK = "BACK"
+T_EXCUSE = 4.0       # [s] in DYNAMIC_BLOCKED before repeating "excuse me" (only once)
+T_BLOCK_MAX = 10.0   # [s] safety net: navigation should leave after 8 s with OBSTACLE_CLEAR
 
-# Cámaras por estado (§4): (máscara, fps D415, fps C270). bit0 = D415, bit1 = C270.
+# Cameras per state (§4): (mask, D415 fps, C270 fps). bit0 = D415, bit1 = C270.
 _D415 = (1, 25, 25)
-_AMBAS = (3, 12, 12)
+_BOTH = (3, 12, 12)
 _C270 = (3, 3, 25)
-CAMARA = {
-    Estado.FOLLOW: _D415, Estado.LOST: _D415, Estado.APPROACH: _D415, Estado.APPROACH_BLOCKED: _D415,
-    Estado.SIGNAL: _D415, Estado.BLOQUEADO_DINAMICO: _D415,
-    Estado.TURN_AROUND: _AMBAS,
-    Estado.GUIDE: _C270, Estado.WAIT_PERSON: _C270, Estado.DONE: _C270,
+CAMERA = {
+    State.FOLLOW: _D415, State.LOST: _D415, State.APPROACH: _D415, State.APPROACH_BLOCKED: _D415,
+    State.SIGNAL: _D415, State.DYNAMIC_BLOCKED: _D415,
+    State.TURN_AROUND: _BOTH,
+    State.GUIDE: _C270, State.WAIT_PERSON: _C270, State.DONE: _C270,
 }
-# GUIDE cerca del inicio (navegacion.afinando): la D415 sube para ver el tag de llegada.
-CAMARA_AJUSTE = _AMBAS
+# GUIDE near the start (navigation.fine_tuning): the D415 goes up to see the arrival tag.
+CAMERA_FINE = _BOTH
 
 
 @dataclass(frozen=True)
-class Regla:
-    origen: Estado
-    evento: Tipo
-    destino: Estado | str | None = None     # VOLVER: al estado previo; None: no cambia de estado, solo la voz
-    voz: str | None = None
-    si: Callable[[Evento], bool] | None = None
-    pausa_voz: float = 0.0            # [s] mínimos antes de repetir la voz de esta regla
-    una_vez: bool = False             # la regla solo actúa la primera vez
+class Rule:
+    source: State
+    event: EventType
+    target: State | str | None = None   # BACK: to the previous state; None: no state change, only the voice
+    voice: str | None = None
+    when: Callable[[Event], bool] | None = None
+    voice_pause: float = 0.0          # [s] minimum before repeating this rule's voice
+    once: bool = False                # the rule only acts the first time
 
 
 @dataclass(frozen=True)
-class Temporizador:
-    estado: Estado
-    tras: float                       # [s] desde la entrada al estado
-    cada: float | None = None         # None: una sola vez
-    voz: str | None = None
-    destino: Estado | str | None = None
+class Timer:
+    state: State
+    after: float                      # [s] since entering the state
+    every: float | None = None        # None: only once
+    voice: str | None = None
+    target: State | str | None = None
 
 
-REGLAS = (
+RULES = (
     # FOLLOW
-    Regla(Estado.FOLLOW, Tipo.PERSONA_VISTA, voz="guiame", una_vez=True),
-    Regla(Estado.FOLLOW, Tipo.PERSONA_PERDIDA, Estado.LOST),
-    Regla(Estado.FOLLOW, Tipo.PERSONA_LEJOS, voz="lejos", pausa_voz=T_REPETIR),
-    Regla(Estado.FOLLOW, Tipo.ESQUINA_LIDAR, Estado.APPROACH),
-    # Qué esquinas se avisan (y desde qué distancia) lo decide el PC (seguimiento.yaml).
-    Regla(Estado.FOLLOW, Tipo.ESQUINA_VISTA, Estado.APPROACH),
+    Rule(State.FOLLOW, EventType.PERSON_SEEN, voice="ready_follow", once=True),
+    Rule(State.FOLLOW, EventType.PERSON_LOST, State.LOST),
+    Rule(State.FOLLOW, EventType.PERSON_FAR, voice="too_far", voice_pause=T_REPEAT),
+    Rule(State.FOLLOW, EventType.CORNER_LIDAR, State.APPROACH),
+    # Which corners are reported (and from how far) is decided by the PC (tracking.yaml).
+    Rule(State.FOLLOW, EventType.CORNER_SEEN, State.APPROACH),
     # LOST
-    Regla(Estado.LOST, Tipo.PERSONA_VISTA, Estado.FOLLOW, voz="encontrado"),
-    # La persona se quita y deja ver el tag: ya puede estar "perdida".
-    Regla(Estado.LOST, Tipo.ESQUINA_VISTA, Estado.APPROACH),
-    # Maniobra de la esquina (core/maniobra.py)
-    Regla(Estado.APPROACH, Tipo.ESQUINA_ALCANZADA, Estado.SIGNAL),
-    Regla(Estado.APPROACH_BLOCKED, Tipo.ESQUINA_ALCANZADA, Estado.SIGNAL),
-    Regla(Estado.TURN_AROUND, Tipo.VUELTA_COMPLETA, Estado.WAIT_PERSON),
-    Regla(Estado.WAIT_PERSON, Tipo.PERSONA_DETRAS, Estado.GUIDE),
-    # Fase 2: si la persona deja de ir detrás, se la espera.
-    Regla(Estado.GUIDE, Tipo.INICIO_ALCANZADO, Estado.DONE),
-    Regla(Estado.GUIDE, Tipo.PERSONA_NO_DETRAS, Estado.WAIT_PERSON),
-    # Bloqueo por objeto dinámico (core/navegacion_social.py). Sin reglas de seguimiento en
-    # BLOQUEADO_DINAMICO: PERSONA_PERDIDA, PERSONA_NO_DETRAS & co. se ignoran (el PC los reemite).
-    Regla(Estado.FOLLOW, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
-    Regla(Estado.APPROACH, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
-    Regla(Estado.GUIDE, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
-    # alguien entre el robot y la persona le tapa el tag (navegacion_social, "tapa_a_la_persona")
-    Regla(Estado.LOST, Tipo.OBSTACULO_DINAMICO, Estado.BLOQUEADO_DINAMICO),
-    Regla(Estado.BLOQUEADO_DINAMICO, Tipo.OBSTACULO_LIBRE, VOLVER),
+    Rule(State.LOST, EventType.PERSON_SEEN, State.FOLLOW, voice="found"),
+    # The person steps aside and uncovers the tag: they may already be "lost".
+    Rule(State.LOST, EventType.CORNER_SEEN, State.APPROACH),
+    # Corner manoeuvre (core/manoeuvre.py)
+    Rule(State.APPROACH, EventType.CORNER_REACHED, State.SIGNAL),
+    Rule(State.APPROACH_BLOCKED, EventType.CORNER_REACHED, State.SIGNAL),
+    Rule(State.TURN_AROUND, EventType.TURN_COMPLETE, State.WAIT_PERSON),
+    Rule(State.WAIT_PERSON, EventType.PERSON_BEHIND, State.GUIDE),
+    # Phase 2: if the person stops walking behind, the robot waits for them.
+    Rule(State.GUIDE, EventType.START_REACHED, State.DONE),
+    Rule(State.GUIDE, EventType.PERSON_NOT_BEHIND, State.WAIT_PERSON),
+    # Blocked by a dynamic object (core/social_navigation.py). No tracking rules in DYNAMIC_BLOCKED:
+    # PERSON_LOST, PERSON_NOT_BEHIND & co. are ignored (the PC sends them again).
+    Rule(State.FOLLOW, EventType.DYNAMIC_OBSTACLE, State.DYNAMIC_BLOCKED),
+    Rule(State.APPROACH, EventType.DYNAMIC_OBSTACLE, State.DYNAMIC_BLOCKED),
+    Rule(State.GUIDE, EventType.DYNAMIC_OBSTACLE, State.DYNAMIC_BLOCKED),
+    # someone between the robot and the person hides the tag (social_navigation, "hides_the_person")
+    Rule(State.LOST, EventType.DYNAMIC_OBSTACLE, State.DYNAMIC_BLOCKED),
+    Rule(State.DYNAMIC_BLOCKED, EventType.OBSTACLE_CLEAR, BACK),
 )
 
-TEMPORIZADORES = (
-    Temporizador(Estado.LOST, T_BUSQUEDA, cada=T_REPETIR, voz="perdido"),
-    Temporizador(Estado.APPROACH, 22.0, cada=10.0, voz="apartate"),    # tarda demasiado: algo estorba
-    Temporizador(Estado.SIGNAL, T_SENAL, destino=Estado.TURN_AROUND),
-    Temporizador(Estado.WAIT_PERSON, 6.0, cada=6.0, voz="ponte_detras"),
-    Temporizador(Estado.BLOQUEADO_DINAMICO, T_PERMISO, voz="permiso"),          # cada=None: una vez
-    Temporizador(Estado.BLOQUEADO_DINAMICO, T_BLOQUEO_MAX, destino=VOLVER),
+TIMERS = (
+    Timer(State.LOST, T_SEARCH, every=T_REPEAT, voice="lost"),
+    Timer(State.APPROACH, 22.0, every=10.0, voice="step_aside"),    # taking too long: something is in the way
+    Timer(State.SIGNAL, T_SIGNAL, target=State.TURN_AROUND),
+    Timer(State.WAIT_PERSON, 6.0, every=6.0, voice="get_behind"),
+    Timer(State.DYNAMIC_BLOCKED, T_EXCUSE, voice="excuse_me"),        # every=None: once
+    Timer(State.DYNAMIC_BLOCKED, T_BLOCK_MAX, target=BACK),
 )
 
-VOZ_AL_ENTRAR = {Estado.APPROACH: "apartate", Estado.SIGNAL: "esquina",
-                 Estado.WAIT_PERSON: "ponte_detras", Estado.GUIDE: "sigueme",
-                 Estado.DONE: "llegamos", Estado.BLOQUEADO_DINAMICO: "permiso"}
-VOZ_SIN_ENLACE = "sin_conexion"
+VOICE_ON_ENTRY = {State.APPROACH: "step_aside", State.SIGNAL: "corner",
+                  State.WAIT_PERSON: "get_behind", State.GUIDE: "follow_me",
+                  State.DONE: "arrived", State.DYNAMIC_BLOCKED: "excuse_me"}
+VOICE_NO_LINK = "no_link"
 
 
 class FSM:
-    def __init__(self, inicial: Estado = Estado.FOLLOW, reglas: Iterable[Regla] = REGLAS,
-                 temporizadores: Iterable[Temporizador] = TEMPORIZADORES):
-        self.estado = inicial
-        self.previo: Estado | None = None
-        self.t_en_estado = 0.0
-        self.congelado = False
-        self.reglas = tuple(reglas)
-        self.temporizadores = tuple(temporizadores)
-        self.t_activo = 0.0                 # tiempo total sin contar lo congelado
-        self._disparos: dict[int, int] = {}
-        self._ultima_voz: dict[Regla, float] = {}
-        self._usadas: set[Regla] = set()
+    def __init__(self, initial: State = State.FOLLOW, rules: Iterable[Rule] = RULES,
+                 timers: Iterable[Timer] = TIMERS):
+        self.state = initial
+        self.previous: State | None = None
+        self.t_in_state = 0.0
+        self.frozen = False
+        self.rules = tuple(rules)
+        self.timers = tuple(timers)
+        self.t_active = 0.0                 # total time without the frozen intervals
+        self._fired: dict[int, int] = {}
+        self._last_voice: dict[Rule, float] = {}
+        self._used: set[Rule] = set()
 
-    def info(self) -> InfoFsm:
-        return InfoFsm(self.estado, self.previo, self.t_en_estado, self.congelado)
+    def info(self) -> FsmInfo:
+        return FsmInfo(self.state, self.previous, self.t_in_state, self.frozen)
 
-    def paso(self, dt: float, eventos: Iterable[Evento] = ()) -> list[str]:
-        """Avanza `dt` segundos con los eventos del tick. Devuelve las frases que hay que decir."""
-        voces: list[str] = []
-        resto = []
-        for e in sorted(eventos, key=lambda e: e.prioridad):
-            if e.tipo == Tipo.ENLACE_CAIDO:
-                if not self.congelado:
-                    self.congelado = True
-                    voces.append(VOZ_SIN_ENLACE)
-            elif e.tipo == Tipo.ENLACE_OK:
-                self.congelado = False
+    def step(self, dt: float, events: Iterable[Event] = ()) -> list[str]:
+        """Advance `dt` seconds with the events of the tick. Returns the phrases to say."""
+        voices: list[str] = []
+        rest = []
+        for e in sorted(events, key=lambda e: e.priority):
+            if e.type == EventType.LINK_DOWN:
+                if not self.frozen:
+                    self.frozen = True
+                    voices.append(VOICE_NO_LINK)
+            elif e.type == EventType.LINK_OK:
+                self.frozen = False
             else:
-                resto.append(e)
-        if self.congelado:
-            return voces
-        self.t_en_estado += dt
-        self.t_activo += dt
-        for e in resto:
-            if self._aplicar(e, voces):
-                return voces
-        self._temporizar(voces)
-        return voces
+                rest.append(e)
+        if self.frozen:
+            return voices
+        self.t_in_state += dt
+        self.t_active += dt
+        for e in rest:
+            if self._apply(e, voices):
+                return voices
+        self._run_timers(voices)
+        return voices
 
-    def _aplicar(self, e: Evento, voces: list[str]) -> bool:
-        """Aplica las reglas del estado actual a un evento. True si hubo transición."""
-        for r in self.reglas:
-            if r.origen != self.estado or r.evento != e.tipo or (r.si and not r.si(e)):
+    def _apply(self, e: Event, voices: list[str]) -> bool:
+        """Apply the rules of the current state to an event. True if there was a transition."""
+        for r in self.rules:
+            if r.source != self.state or r.event != e.type or (r.when and not r.when(e)):
                 continue
-            if r.una_vez:
-                if r in self._usadas:
+            if r.once:
+                if r in self._used:
                     continue
-                self._usadas.add(r)
-            if r.voz and self.t_activo - self._ultima_voz.get(r, -1e9) >= r.pausa_voz:
-                voces.append(r.voz)
-                self._ultima_voz[r] = self.t_activo
-            if r.destino is not None:
-                self._ir(r.destino, voces)
+                self._used.add(r)
+            if r.voice and self.t_active - self._last_voice.get(r, -1e9) >= r.voice_pause:
+                voices.append(r.voice)
+                self._last_voice[r] = self.t_active
+            if r.target is not None:
+                self._go(r.target, voices)
                 return True
         return False
 
-    def _temporizar(self, voces: list[str]) -> None:
-        for i, t in enumerate(self.temporizadores):
-            if t.estado != self.estado:
+    def _run_timers(self, voices: list[str]) -> None:
+        for i, t in enumerate(self.timers):
+            if t.state != self.state:
                 continue
-            n = self._disparos.get(i, 0)
-            if n and t.cada is None:
+            n = self._fired.get(i, 0)
+            if n and t.every is None:
                 continue
-            # El margen de 1 µs evita perder un tick por redondeo al acumular dt.
-            if self.t_en_estado + 1e-6 < t.tras + n * (t.cada or 0.0):
+            # The 1 µs margin avoids losing a tick to rounding when dt is accumulated.
+            if self.t_in_state + 1e-6 < t.after + n * (t.every or 0.0):
                 continue
-            self._disparos[i] = n + 1
-            if t.voz:
-                voces.append(t.voz)
-            if t.destino is not None:
-                self._ir(t.destino, voces)
+            self._fired[i] = n + 1
+            if t.voice:
+                voices.append(t.voice)
+            if t.target is not None:
+                self._go(t.target, voices)
                 return
 
-    def _ir(self, nuevo: Estado | str, voces: list[str]) -> None:
-        volver = nuevo is VOLVER
-        if volver:                            # sin voz de entrada: el robot ya la dijo antes del bloqueo
-            nuevo = self.previo or Estado.FOLLOW
-        self.previo, self.estado = self.estado, nuevo
-        self.t_en_estado = 0.0
-        self._disparos.clear()
-        if not volver and nuevo in VOZ_AL_ENTRAR:
-            voces.append(VOZ_AL_ENTRAR[nuevo])
+    def _go(self, new: State | str, voices: list[str]) -> None:
+        back = new is BACK
+        if back:                              # no entry voice: the robot already spoke before the block
+            new = self.previous or State.FOLLOW
+        self.previous, self.state = self.state, new
+        self.t_in_state = 0.0
+        self._fired.clear()
+        if not back and new in VOICE_ON_ENTRY:
+            voices.append(VOICE_ON_ENTRY[new])

@@ -1,72 +1,78 @@
-# Plan de pruebas en el robot real
+# Test plan on the real robot
 
-Para las corridas del main integrado, seguir el [protocolo A–D con captura](../pruebas_robot/README.md). Los pasos de diagnóstico de la base que publican directamente en /cmd_vel se ejecutan por separado, con el controlador detenido.
+> This step-by-step plan was written for the first version of the software (v1: ROS camera drivers and
+> `social_nav_node`). The final system (v2, [`architecture_v2.md`](architecture_v2.md)) is tested with
+> `software/scripts/run_test.sh` and the [A–D protocol with capture](../robot_tests/README.md). Steps 2–4
+> (base, LiDAR, camera poses) still apply to both.
 
-Cómo comprobar, paso a paso, que el control convencional funciona en el robot: primero cada pieza sola (cada
-cámara por separado), luego juntándolas, hasta la prueba completa del examen. **No se pasa al paso siguiente
-hasta que el anterior cumple su criterio.** Al final hay una tabla para anotar los resultados.
+The base diagnostic steps that publish directly on /cmd_vel are run separately, with the controller stopped.
 
-Qué hace cada pieza: [`conventional_control.md`](conventional_control.md). Instalación y comandos de referencia:
-[`../software/README.md`](../software/README.md).
+How to check, step by step, that the conventional controller works on the robot: first each piece alone (each
+camera separately), then joining them, up to the full exam run. **Do not go to the next step until the
+previous one meets its criterion.** At the end there is a table to write down the results.
 
-## Antes de empezar
+What each piece does: [`conventional_control.md`](conventional_control.md). Installation and reference
+commands: [`../software/README.md`](../software/README.md).
 
-**Seguridad (igual que en el segundo parcial):** no hay parada física. En toda prueba con el robot en el suelo,
-una persona junto al interruptor de la batería, espacio despejado y velocidades bajas. Parada por software desde
-cualquier shell de la Pi:
+## Before starting
+
+**Safety (same as in the second exam):** there is no physical emergency stop. In every test with the robot on
+the floor, one person next to the battery switch, clear space and low speeds. Software stop from any shell on
+the Pi:
 
 ```bash
-ros2 topic pub --once --qos-durability transient_local /parada std_msgs/msg/Bool "{data: true}"    # parar
-ros2 topic pub --once --qos-durability transient_local /parada std_msgs/msg/Bool "{data: false}"   # reanudar
+ros2 topic pub --once --qos-durability transient_local /parada std_msgs/msg/Bool "{data: true}"    # stop
+ros2 topic pub --once --qos-durability transient_local /parada std_msgs/msg/Bool "{data: false}"   # resume
 ```
 
-**Material:** cinta métrica, cinta de enmascarar para marcar el suelo, los cuatro tags impresos (`docs/tags/apriltags_tag36h11.pdf`:
-tag36h11, ID 0 espalda, ID 1 pecho, ID 2 esquina de partida, ID 3 esquina de llegada, cuadrado negro de 21 cm con
-margen blanco), una caja de cartón, una pila de 10 cm (o algo así de bajo), el
-bafle conectado a la Pi.
+(`/parada` is the stop topic of the base robot, which lives in another repository; its name stays as is.)
 
-**Dos terminales en el PC:**
-- **PC:** en la carpeta del repo (`~/depth-social-nav-robot`).
-- **Pi:** `ssh wallens@<ip de la Pi>` y luego, en cada shell nueva, `source ~/wallens/scripts/ros-env.sh`.
+**Material:** tape measure, masking tape to mark the floor, the printed tags (`docs/tags/`), a cardboard box,
+a 10 cm stack (or something that low), the speaker connected to the Pi.
 
-En la Pi, para no repetir la ruta del archivo de parámetros:
+**Two terminals on the laptop:**
+- **Laptop:** in the repo folder (`~/depth-social-nav-robot`).
+- **Pi:** `ssh wallens@<Pi ip>` and then, in every new shell, `source ~/wallens/scripts/ros-env.sh`.
+
+On the Pi, to avoid repeating the parameter file path:
 
 ```bash
 P=~/ros_ws/install/bringup/share/bringup/config/social_nav.yaml
 ```
 
-Los parámetros se cambian en el PC (`software/src/bringup/config/social_nav.yaml`) y se llevan a la Pi con
-`software/scripts/deploy.sh`. Así lo que se mide queda guardado en el repo.
+Parameters are changed on the laptop (`software/src/bringup/config/social_nav.yaml`) and taken to the Pi with
+`software/scripts/deploy.sh`. That way what is measured stays in the repo.
 
 ---
 
-## Paso 0 · En el PC: el código está bien
+## Step 0 · On the laptop: the code is fine
 
 ```bash
 cd software/src && ../../.venv/bin/python -m pytest -q && cd ../..
 .venv/bin/python -m simulation.run_conventional --scenario full --seed 0
 ```
 
-**Pasa si:** todos los tests pasan y la corrida termina con `phase1_completed` y `phase2_completed` en `true`.
+**Passes if:** all tests pass and the run ends with `phase1_completed` and `phase2_completed` set to `true`.
 
-## Paso 1 · Instalar en la Pi
+## Step 1 · Install on the Pi
 
-Solo la primera vez (detalle en `software/README.md`, "On the robot"):
+Only the first time (details in `software/README.md`, "On the robot"):
 
 ```bash
-# PC
+# Laptop
 WALLENS_IP=<ip> software/scripts/deploy.sh --no-tests
 # Pi
 sudo ~/social_nav/scripts/install-pi.sh deps
 ~/social_nav/scripts/install-pi.sh
 ```
 
-**Pasa si:** `ros2 pkg executables bringup` lista `social_nav_node`, `speaker_node`, `sensor_check` y `make_voice`;
-`ls -l /dev/cam_rear` existe con la C270 conectada; `ls ~/.config/social_nav/voice/` tiene 8 archivos `.wav`.
+**Passes if:** `ros2 pkg executables bringup` lists `social_nav_node`, `speaker_node`, `sensor_check` and
+`make_voice`; `ls -l /dev/cam_rear` exists with the C270 plugged in; `ls ~/.config/social_nav/voice/` has the
+`.wav` files.
 
-## Paso 2 · La base del segundo parcial
+## Step 2 · The base from the second exam
 
-### 2a. Servicio y tópicos
+### 2a. Service and topics
 
 ```bash
 systemctl is-active wallens                   # active
@@ -74,279 +80,282 @@ ros2 topic hz /scan                           # >= 5 Hz
 ros2 topic hz /odometry/filtered              # >= 20 Hz
 ```
 
-### 2b. Huella sin pinza en el freno
+### 2b. Footprint without the gripper in the brake
 
-Copiar el `footprint` de `software/config/footprint_no_gripper.yaml` a
-`ros/wallens_safety/config/wallens_safety.yaml` **y** a `ros/wallens_nav/config/nav2.yaml` del repo wallens
-(su test compara los dos), desplegar con su `scripts/desplegar.sh` y reiniciar `wallens`.
+Copy the `footprint` from `software/config/footprint_no_gripper.yaml` to
+`ros/wallens_safety/config/wallens_safety.yaml` **and** to `ros/wallens_nav/config/nav2.yaml` in the wallens
+repo (its test compares the two), deploy with its own deploy script and restart `wallens`.
 
-**Pasa si:** con una caja a 0,5 m al frente, esta orden **no** llega a tocarla (frena ~15 cm antes):
+**Passes if:** with a box 0.5 m ahead, this command does **not** touch it (it brakes ~15 cm before):
 
 ```bash
 ros2 topic pub -r 10 --times 100 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}}"
 ```
 
-### 2c. Odometría (Fase 0 del plan del parcial)
+### 2c. Odometry (phase 0 of the exam plan)
 
-Marcar el punto de partida en el suelo. Avanzar 2 m (0,10 m/s durante 20 s) y medir con la cinta; luego un
-giro de 180° (0,5 rad/s durante ~6,3 s). Repetir 3 veces.
+Mark the starting point on the floor. Drive 2 m (0.10 m/s for 20 s) and measure with the tape; then a 180°
+turn (0.5 rad/s for ~6.3 s). Repeat 3 times.
 
 ```bash
-ros2 topic echo --once /odometry/filtered | grep -A3 "position:"      # antes y después
+ros2 topic echo --once /odometry/filtered | grep -A3 "position:"      # before and after
 ros2 topic pub -r 10 --times 200 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.10}}"
 ros2 topic pub -r 10 --times 63 /cmd_vel geometry_msgs/msg/Twist "{angular: {z: 0.5}}"
 ```
 
-**Pasa si:** en las 3 corridas, la diferencia entre la cinta y la odometría es ≤ 5 cm y ≤ 3°. Si el giro patina,
-bajar la velocidad de giro (`omega_max`) y la aceleración del driver.
+**Passes if:** in all 3 runs the difference between the tape and odometry is ≤ 5 cm and ≤ 3°. If the turn
+slips, lower the turning speed (`omega_max`) and the driver acceleration.
 
-## Paso 2b · Calibrar la odometría (si la prueba 2 no da)
+## Step 2d · Calibrate the odometry (if step 2c fails)
 
 ```bash
-# Pi, con el servicio wallens activo; robot en el suelo mirando a una pared a 1-5 m, nadie delante
+# Pi, with the wallens service active; robot on the floor facing a wall 1-5 m away, nobody in front
 ros2 run bringup calib_moves --ros-args --params-file $P -r __node:=social_nav_node
 ```
 
-En `move>` se escribe el movimiento y el robot lo hace solo, despacio, hasta que la odometría dice que llegó:
-`50` (50 cm adelante), `-50` (atrás), `g 90` (gira 90° a la izquierda), `g -90` (derecha), `50 90` (las dos
-cosas). Luego pregunta lo que dice la **cinta**: escribir el número, **Enter** para usar lo que midió el LiDAR,
-o `-` para saltarlo. `r` muestra el resumen, `q` termina. Todo queda en `~/calib/calib_<fecha>.csv`.
+At `move>` type the movement and the robot does it by itself, slowly, until odometry says it arrived:
+`50` (50 cm forward), `-50` (backwards), `g 90` (turn 90° left), `g -90` (right), `50 90` (both). Then it asks
+what the **tape** says: type the number, **Enter** to use what the LiDAR measured, or `-` to skip it. `r` shows
+the summary, `q` quits. Everything is stored in `~/calib/calib_<date>.csv`.
 
-Una tanda útil (10 min): `20`, `50`, `100`, `150` adelante y atrás; `g 45`, `g 90`, `g 180`, `g 360` a cada
-lado. Para los giros, Enter (LiDAR) suele bastar; con cinta: una línea en el suelo pegada al costado del robot y
-medir el ángulo final con un transportador o la app de nivel del celular.
+A useful batch (10 min): `20`, `50`, `100`, `150` forward and backwards; `g 45`, `g 90`, `g 180`, `g 360` to each
+side. For turns, Enter (LiDAR) is usually enough; with tape: a line on the floor along the side of the robot and
+measure the final angle with a protractor or a phone level app.
 
-El resumen dice cuánto se equivoca la odometría y propone valores nuevos para `wallens_driver.yaml` del repo
-wallens (`wheel_radius`, `k_left` para que vaya recto, `wheel_separation`). Si el ángulo de
-`odometry/filtered` está mal, el problema es el IMU, no las ruedas. Mandarle a Claude el CSV y el resumen
-antes de cambiar nada; los valores se copian a la Pi igual que la huella (scp + colcon build de
-`wallens_driver` + reiniciar wallens).
+The summary says how wrong odometry is and proposes new values for `wallens_driver.yaml` in the wallens repo
+(`wheel_radius`, `k_left` so it drives straight, `wheel_separation`). If the `odometry/filtered` angle is wrong,
+the problem is the inertial unit, not the wheels. Review the CSV and the summary before changing anything; the
+values are copied to the Pi like the footprint (scp + colcon build of `wallens_driver` + restart wallens).
 
-## Paso 3 · LiDAR visto por nuestro código
+## Step 3 · The LiDAR as seen by our code
 
 ```bash
 ros2 run bringup sensor_check --ros-args -p check:=lidar --params-file $P -r __node:=social_nav_node
 ```
 
-1. Caja a 0,5 m **al frente** → la línea `front:` dice el punto más cercano ~0,5 m a **~0°**.
-2. Caja a la **izquierda** → ángulo **positivo** (~+90°); a la derecha, negativo.
-3. Robot a ~1 m de una **esquina** de la sala, mirándola → `corners:` muestra una esquina a ~1,4 m con paredes
-   a ~90°.
+1. Box 0.5 m **ahead** → the `front:` line gives the closest point at ~0.5 m and **~0°**.
+2. Box on the **left** → **positive** angle (~+90°); on the right, negative.
+3. Robot ~1 m from a room **corner**, facing it → `corners:` shows a corner at ~1.4 m with walls at ~90°.
 
-**Pasa si:** las tres coinciden. Si el ángulo sale al revés o girado, revisar `lidar.yaw` / `lidar.reversed`
-en el YAML (deben coincidir con el TF `base_link -> base_laser` del segundo parcial).
+**Passes if:** all three match. If the angle comes out reversed or rotated, check `lidar.yaw` / `lidar.reversed`
+in the YAML (they must match the `base_link -> base_laser` TF from the second exam).
 
-## Paso 4 · Medir y anotar la posición de las cámaras
+## Step 4 · Measure and write down the camera poses
 
-Con la cinta, desde el **centro del eje de las ruedas** (x hacia adelante, y a la izquierda) y la **altura desde
-el suelo**; la inclinación con un transportador o el nivel del celular. Anotar en `social_nav.yaml`:
-`front_camera`, `depth_camera` (D415, la misma montura) y `rear_camera` (C270, `yaw: 3.14159` porque mira hacia
-atrás; `pitch` positivo = mira hacia arriba). Medir también `start_to_corner`: distancia de la posición de
-salida del robot a la esquina de partida, y `corner_tag_inset`: de la esquina al centro de su tag (~0,13 m con
-el tag sobre un cartón atravesado en la esquina). Desplegar (`software/scripts/deploy.sh`).
+With the tape, from the **centre of the wheel axle** (x forward, y to the left) and the **height above the
+floor**; the tilt with a protractor or a phone level. Write in `social_nav.yaml`: `front_camera`, `depth_camera`
+(D415, same mount) and `rear_camera` (C270, `yaw: 3.14159` because it looks backwards; positive `pitch` = looks
+up). Also measure `start_to_corner`: distance from the robot's start position to the start corner, and
+`corner_tag_inset`: from the corner to the centre of its tag (~0.13 m with the tag on a cardboard across the
+corner). Deploy (`software/scripts/deploy.sh`).
 
-## Paso 5 · D415 color sola (tag de la espalda, ID 0)
+## Step 5 · D415 colour alone (back tag)
 
 ```bash
-# Pi, terminal 1: solo los drivers de las cámaras, sin controlador
+# Pi, terminal 1: only the camera drivers, no controller
 ros2 launch bringup social_nav.launch.py controller:=false
 # Pi, terminal 2
 ros2 topic hz /d415/color/image_raw                             # ~15 Hz
 ros2 run bringup sensor_check --ros-args -p check:=front --params-file $P -r __node:=social_nav_node
 ```
 
-Debe decir `calibrated` al arrancar: la D415 trae su calibración de fábrica. Una persona con el tag de la
-espalda **a ~0,30 m del suelo** se pone delante, de espaldas al robot, y se mide con la cinta desde el **borde
-delantero** del robot:
+It must say `calibrated` at start-up: the D415 comes with its factory calibration. A person with the back tag
+**~0.30 m above the floor** stands in front, with their back to the robot, and the distance is measured with the
+tape from the robot's **front edge**:
 
-| Distancia real al borde | 0,7 m | 1,0 m | 1,5 m | 2,0 m |
+| Real distance to the edge | 0.7 m | 1.0 m | 1.5 m | 2.0 m |
 |---|---|---|---|---|
 | `from the front edge` | | | | |
 
-Luego, a 1 m: un paso a la izquierda → `bearing` positivo; a la derecha → negativo. Probar también caminando
-despacio y girando un poco (±30°) el tag.
+Then, at 1 m: a step to the left → positive `bearing`; to the right → negative. Also try walking slowly and
+turning the tag a little (±30°).
 
-**Pasa si:** error ≤ 5 cm hasta 1,5 m y ≤ 10 cm a 2 m; el signo del ángulo es el correcto; el tag se sigue
-viendo caminando. Si la distancia tiene un error fijo, corregir `front_camera.x`; si la altura (`height`) sale
-muy distinta de 0,30 m, revisar `z` y `pitch`.
+**Passes if:** error ≤ 5 cm up to 1.5 m and ≤ 10 cm at 2 m; the sign of the angle is right; the tag is still seen
+while walking. If the distance has a fixed error, correct `front_camera.x`; if the height (`height`) is very
+different from 0.30 m, check `z` and `pitch`.
 
-**Tags de las esquinas (ID 2 y 3), con la misma cámara.** Pegar el tag en su esquina (cartón atravesado en el
-rincón, mirando hacia la diagonal, centro a ~0,30 m del suelo) y poner el robot de frente a él a 4, 3, 2 y 1 m.
-**Pasa si:** sale `ID 2` (o `ID 3`) con la distancia correcta (±10 cm hasta 2 m), y anotar desde qué distancia
-lo detecta. A ~0,8 m puede dejar de verlo porque se sale de la imagen: es normal, el robot ya guardó dónde está.
+**Corner tags, with the same camera.** Stick the tag in its corner (cardboard across the corner, facing the
+diagonal, centre ~0.30 m above the floor) and put the robot facing it at 4, 3, 2 and 1 m.
+**Passes if:** the corner ID comes out with the right distance (±10 cm up to 2 m); write down from what distance
+it is detected. At ~0.8 m it may stop seeing it because it leaves the image: that is normal, the robot has
+already stored where it is.
 
-## Paso 6 · C270 sola (tag del pecho, ID 1)
+## Step 6 · C270 alone (chest tag)
 
 ```bash
-# con el launch del paso 5 todavía corriendo
+# with the launch from step 5 still running
 ros2 topic hz /c270/image_raw                                    # ~15-30 Hz
 ros2 run bringup sensor_check --ros-args -p check:=rear --params-file $P -r __node:=social_nav_node
 ```
 
-La persona se pone **detrás** del robot, de frente a él, con el tag del pecho a **~1,10 m del suelo**:
+The person stands **behind** the robot, facing it, with the chest tag **~1.10 m above the floor**:
 
-| Distancia real al borde trasero | 0,7 m | 1,0 m | 1,2 m | 1,5 m |
+| Real distance to the rear edge | 0.7 m | 1.0 m | 1.2 m | 1.5 m |
 |---|---|---|---|---|
 | `from the rear edge` | | | | |
 
-La C270 no trae calibración: el nodo usa `rear_camera.fovy_deg` (34,7°, el valor nominal). Si las distancias
-tienen todas el mismo error en porcentaje, ajustar ese valor: si el programa mide `d_prog` cuando la cinta dice
-`d_real`, el nuevo valor es `2·atan(tan(fovy/2) · d_prog / d_real)`. Ejemplo: mide 1,10 m cuando son 1,00 m con
-34,7° → `2·atan(tan(17,35°) · 1,10) ≈ 37,9°`.
+The C270 has no calibration: the node uses `rear_camera.fovy_deg` (34.7°, the nominal value). If all distances
+have the same percentage error, adjust that value: if the program measures `d_prog` when the tape says `d_real`,
+the new value is `2·atan(tan(fovy/2) · d_prog / d_real)`. Example: it measures 1.10 m when it is 1.00 m with
+34.7° → `2·atan(tan(17.35°) · 1.10) ≈ 37.9°`.
 
-**Pasa si:** error ≤ 5 cm entre 0,7 y 1,5 m, y signos de `bearing` correctos (para la cámara trasera, la
-izquierda **del robot**).
+**Passes if:** error ≤ 5 cm between 0.7 and 1.5 m, and correct `bearing` signs (for the rear camera, the robot's
+left).
 
-## Paso 7 · D415 profundidad: obstáculos bajos
+## Step 7 · D415 depth: low obstacles
 
 ```bash
 ros2 run bringup sensor_check --ros-args -p check:=depth --params-file $P -r __node:=social_nav_node
 ```
 
-1. Sin nada delante → `no low obstacle points` (el suelo no debe aparecer como obstáculo).
-2. Pila de 10 cm a 0,6 m al frente → puntos a ~0,6 m y ~0°.
-3. La misma pila en el paso 3 (`check:=lidar`) → el LiDAR **no** la ve (está a 16 cm). Por eso hace falta esta cámara.
+1. Nothing in front → `no low obstacle points` (the floor must not show up as an obstacle).
+2. 10 cm stack 0.6 m ahead → points at ~0.6 m and ~0°.
+3. The same stack in step 3 (`check:=lidar`) → the LiDAR does **not** see it (it sits at 16 cm). That is why this camera is needed.
 
-**Pasa si:** las tres se cumplen. Si el suelo aparece como obstáculo, revisar `depth_camera.z` y `pitch`.
+**Passes if:** all three hold. If the floor shows up as an obstacle, check `depth_camera.z` and `pitch`.
 
-## Paso 8 · Las dos cámaras a la vez: CPU y temperatura
+## Step 8 · Both cameras at once: CPU and temperature
 
-Con el launch del paso 5 y un `sensor_check` de cada cámara corriendo:
+With the launch from step 5 and one `sensor_check` per camera running:
 
 ```bash
 top -b -n 1 | head -15
-cat /sys/class/thermal/thermal_zone0/temp            # milésimas de °C
+cat /sys/class/thermal/thermal_zone0/temp            # thousandths of °C
 ```
 
-**Pasa si:** las imágenes siguen a su frecuencia (`ros2 topic hz`), la CPU total < ~80 % y la temperatura < 75 °C.
-Si se pierden plazos, revisar la carga antes de autorizar movimiento. El control integrado requiere profundidad vigente.
+**Passes if:** the images keep their rate (`ros2 topic hz`), total CPU < ~80 % and temperature < 75 °C.
+If deadlines are missed, check the load before allowing motion. The integrated controller needs current depth data.
 
-## Paso 9 · El bafle solo
+## Step 9 · The speaker alone
 
 ```bash
-aplay -L                                              # bafle en el jack de la Pi: plughw:CARD=Headphones,DEV=0 (speaker_node.device)
+aplay -L                                              # speaker on the Pi jack: plughw:CARD=Headphones,DEV=0 (speaker_node.device)
 aplay -D plughw:CARD=Headphones,DEV=0 ~/.config/social_nav/voice/corner.wav
-# o con el nodo:
+# or with the node:
 ros2 run bringup speaker_node --ros-args --params-file $P
-ros2 topic pub --once /social_nav/alert std_msgs/msg/String "{data: start}"     # y lost, found, corner, guide, wait, done, obstacle
+ros2 topic pub --once /social_nav/alert std_msgs/msg/String "{data: start}"     # and lost, found, corner, guide, wait, done, obstacle
 ```
 
-**Pasa si:** se oyen las 8 frases, y se entienden con los motores girando (robot levantado, paso 10) a 2 m. Si
-la voz de espeak-ng no se entiende, grabar las frases propias con el mismo nombre de archivo (`arecord -f S16_LE
--r 22050 -c 1 lost.wav`).
+**Passes if:** all phrases are heard and understood with the motors turning (robot lifted, step 10) at 2 m. If
+the espeak-ng voice cannot be understood, record your own phrases with the same file name (`arecord -f S16_LE
+-r 22050 -c 1 lost.wav`). In v2 the phrases play on the laptop (`software/pc/pc_voice.py`), because playing audio
+on the Pi caused USB over-current drops.
 
-## Paso 10 · Todo junto, en seco: las ruedas no se mueven
+## Step 10 · Everything together, dry: the wheels do not move
 
 ```bash
-# Pi, terminal 1: cámaras + controlador + bafle; la velocidad va a cmd_vel_dry, que nadie escucha
+# Pi, terminal 1: cameras + controller + speaker; the velocity goes to cmd_vel_dry, which nobody listens to
 ros2 launch bringup social_nav.launch.py dry_run:=true
-# Pi, terminal 2 y 3
+# Pi, terminals 2 and 3
 ros2 topic echo /social_nav/state
 ros2 topic echo /cmd_vel_dry
 ```
 
-Con el robot quieto y una persona con los tags:
+With the robot still and a person wearing the tags:
 
-| Qué hace la persona | Qué debe pasar |
+| What the person does | What must happen |
 |---|---|
-| Nada visible al principio | Estado `FOLLOW`, `v = 0`: espera al tag. |
-| Se pone de espaldas a 1,5 m | Dice "Guíame"; `linear.x > 0`. |
-| A 0,9 m del centro del robot (~0,75 m del borde) | `linear.x` ≈ 0. |
-| Se corre a la izquierda | `angular.z > 0`. |
-| Se tapa el tag 1 s | Pasa a `LOST`, `v = 0`, dice "Espera. No veo"; al destaparlo, "Te encontré" y `FOLLOW`. |
-| Mantiene tapado el tag 10 s | La salida final mantiene `linear.x = angular.z = 0` mientras falta el tag. |
+| Nothing visible at first | State `FOLLOW`, `v = 0`: waits for the tag. |
+| Stands with their back to the robot at 1.5 m | Speaks the start phrase; `linear.x > 0`. |
+| At 0.9 m from the robot centre (~0.75 m from the edge) | `linear.x` ≈ 0. |
+| Moves to the left | `angular.z > 0`. |
+| Covers the tag for 1 s | Goes to `LOST`, `v = 0`; when uncovered, "Te encontré" (Found you) and `FOLLOW`. |
+| Keeps the tag covered for 10 s | The final output keeps `linear.x = angular.z = 0` while the tag is missing. |
 
-**Pasa si:** se cumple toda la tabla. La fase 2 no se puede probar en seco: la odometría no cambia si el robot
-no se mueve.
+**Passes if:** the whole table holds. Phase 2 cannot be tested dry: odometry does not change if the robot does
+not move.
 
-## Paso 11 · Seguir en un pasillo (fase 1 real)
+## Step 11 · Following in a corridor (real phase 1)
 
-Robot en el suelo, persona junto al interruptor. Desde el PC:
+Robot on the floor, a person next to the switch. From the laptop:
 
 ```bash
-software/scripts/start.sh            # arranca y guarda la pose de salida
+software/scripts/start.sh            # starts and stores the start pose
 ssh wallens@<ip> journalctl -u social-nav -f
-software/scripts/stop.sh             # para
+software/scripts/stop.sh             # stops
 ```
 
-1. La persona camina recto por un pasillo de 5 m a paso lento, se detiene, sigue.
-2. Gira suave a un lado y al otro.
-3. Se tapa el tag con la mano 2 s mientras camina.
-4. Otra persona cruza entre el robot y ella.
+1. The person walks straight along a 5 m corridor at a slow pace, stops, goes on.
+2. Turns gently to one side and the other.
+3. Covers the tag with a hand for 2 s while walking.
+4. Another person crosses between the robot and them.
 
-**Pasa si:** el robot la sigue a ~0,9 m sin tocarla, frena cuando no ve el tag y la reencuentra sola, la
-distancia nunca pasa de 1,5 m desde el borde y ninguna pérdida dura más de 5 s. Esta es la condición de salida
-de la Fase 1 del plan del parcial.
+**Passes if:** the robot follows at ~0.9 m without touching them, brakes when it does not see the tag and finds
+them again on its own, the distance never exceeds 1.5 m from the edge and no loss lasts more than 5 s. This is
+the exit condition of phase 1 of the exam plan.
 
-## Paso 12 · Esquina lejana y cambio de fase
+## Step 12 · Far corner and phase change
 
-En un rincón con dos paredes y el tag ID 3: la persona camina hacia la esquina y se detiene cerca de ella,
-**a un lado del tag**, no justo delante (si lo tapa, la esquina la reconoce solo el LiDAR). Repetir sin el tag
-para probar el respaldo del LiDAR.
+In a corner with two walls and the far corner tag: the person walks towards the corner and stops near it,
+**to one side of the tag**, not right in front (if they hide it, only the LiDAR recognises the corner). Repeat
+without the tag to test the LiDAR fallback.
 
-**Pasa si:** con el robot a menos de 1,8 m de la esquina dice "Llegamos a la esquina. Hazte a un lado, por
-favor"; la persona se corre ~1 m a un lado, junto a una pared, y el robot avanza solo hacia el rincón. Con el
-**borde delantero a ~0,7 m del rincón** (medir con la cinta; se pide ≤ 0,8 m) dice "Fase uno completa. Ahora te
-guío de regreso", espera 3 s, gira hacia la salida (la persona se pone detrás de él), y **no avanza** hasta ver el tag del pecho con la C270; entonces dice
-"Sígueme". Que no confunda con una esquina dos cajas puestas en ángulo en medio del camino.
+**Passes if:** with the robot closer than 1.8 m to the corner it says "Llegamos a la esquina. Hazte a un lado,
+por favor" (We reached the corner. Please step aside); the person moves ~1 m aside, next to a wall, and the
+robot drives by itself towards the corner. With the **front edge ~0.7 m from the corner** (measure with the
+tape; ≤ 0.8 m is required) it says "Fase uno completa. Ahora te guío de regreso" (Phase one complete. Now I'll
+guide you back), waits 3 s, turns towards the exit (the person stands behind it), and **does not move** until it
+sees the chest tag with the C270; then it says "Sígueme" (Follow me). Two boxes placed at an angle in the middle
+of the path must not be mistaken for a corner.
 
-## Paso 13 · Guiar de regreso (fase 2)
+## Step 13 · Guiding back (phase 2)
 
-Desde el paso 12, la persona camina detrás del robot hasta la salida, con el tag ID 2 en la esquina de
-partida. El robot corrige con ese tag el error acumulado de la odometría.
+From step 12, the person walks behind the robot to the exit, with the start corner tag in place. The robot
+corrects the accumulated odometry error with that tag.
 
-1. Una vez se queda quieta 3 s y se aleja a más de 1,2 m → el robot espera ("Te espero") y sigue cuando ella se
-   acerca ("Te encontré").
-2. El robot llega a la zona de salida → "Llegamos. Fin del recorrido".
+1. Once the person stands still for 3 s and falls more than 1.2 m behind → the robot waits and goes on when they
+   come closer.
+2. The robot reaches the exit area → "Llegamos. Fin del recorrido" (We arrived. End of the route).
 
-**Pasa si:** nunca la deja a más de 1,5 m y termina en la zona de la esquina de salida (anotar la distancia a la
-marca de salida). Si termina lejos, medir mejor `start_to_corner` y `corner_tag_inset` (paso 4).
+**Passes if:** it never leaves the person more than 1.5 m behind and finishes in the start corner area (write
+down the distance to the start mark). If it finishes far away, measure `start_to_corner` and `corner_tag_inset`
+better (step 4).
 
-## Paso 14 · Obstáculos
+## Step 14 · Obstacles
 
-Repetir los pasos 11 a 13 con: dos pilas de 10 cm en el camino, un maletín, y otra persona que cruza.
+Repeat steps 11 to 13 with: two 10 cm stacks on the path, a bag, and another person crossing.
 
-**Pasa si:** sin choques; la persona guía puede rodear los obstáculos y el robot los rodea también.
+**Passes if:** no collisions; the guided person can walk around the obstacles and the robot avoids them too.
 
-## Paso 15 · Ensayo completo cronometrado
+## Step 15 · Full timed rehearsal
 
-En 7×7 m o lo más parecido (pasillo largo + rincón con dos paredes), con obstáculos y terceros caminando,
-**como en el examen**: un solo arranque con `start.sh`, sin tocar el PC después.
+In 7×7 m or the closest possible (long corridor + corner with two walls), with obstacles and other people
+walking, **as in the exam**: a single start with `start.sh`, without touching the laptop afterwards.
 
-**Pasa si:** ida y vuelta completas en menos de 20 min, sin choques, sin pérdidas de más de 5 s, distancia
-≤ 1,5 m, señal de fin de fase audible. Repetir al menos 3 veces seguidas.
+**Passes if:** out and back complete in under 20 min, no collisions, no losses longer than 5 s, distance
+≤ 1.5 m, audible end-of-phase signal. Repeat at least 3 times in a row.
 
 ---
 
-## Registro de resultados
+## Results log
 
-| Paso | Fecha | ¿Pasa? | Valores medidos / qué se cambió |
+| Step | Date | Passes? | Measured values / what was changed |
 |---|---|---|---|
-| 0 · Código en el PC | | | |
-| 1 · Instalación | | | |
-| 2 · Base (freno, odometría) | | | |
+| 0 · Code on the laptop | | | |
+| 1 · Installation | | | |
+| 2 · Base (brake, odometry) | | | |
 | 3 · LiDAR | | | |
-| 4 · Posición de las cámaras | | | |
-| 5 · D415 color | | | |
+| 4 · Camera poses | | | |
+| 5 · D415 colour | | | |
 | 6 · C270 | | | |
-| 7 · Profundidad | | | |
-| 8 · CPU y temperatura | | | |
-| 9 · Bafle | | | |
-| 10 · En seco | | | |
-| 11 · Seguir | 2026-11-29 | PASA (observación del operador) | Cinco recuperaciones autónomas, la más larga de 2,49 s en LOST. Antes de la salida lateral se midieron 0,81–0,82 m al borde delantero. Al salir la persona del campo de visión, el robot permaneció 11,9 s en LOST hasta detener el servicio, con avance ordenado de 0 m/s durante la pérdida. En ese intervalo la cámara no pudo medir la separación máxima. |
-| 12 · Esquina y cambio de fase | | | |
-| 13 · Guiar de regreso | | | |
-| 14 · Obstáculos | | | |
-| 15 · Ensayo completo | | | |
+| 7 · Depth | | | |
+| 8 · CPU and temperature | | | |
+| 9 · Speaker | | | |
+| 10 · Dry | | | |
+| 11 · Following | 2026-11-29 | PASSES (operator observation) | Five autonomous recoveries, the longest 2.49 s in LOST. Before the side exit, 0.81–0.82 m to the front edge were measured. When the person left the field of view, the robot stayed 11.9 s in LOST until the service was stopped, with a commanded forward speed of 0 m/s during the loss. During that interval the camera could not measure the maximum separation. |
+| 12 · Corner and phase change | | | |
+| 13 · Guiding back | | | |
+| 14 · Obstacles | | | |
+| 15 · Full rehearsal | 2026-12-01 | Run 1 reached DONE (v2) | Follow → Done in 157 s over the hotspot, recorded with `run_test.sh --cloud` (see the root README). |
 
-## Si algo falla
+## If something fails
 
-| Síntoma | Dónde mirar |
+| Symptom | Where to look |
 |---|---|
-| `sensor_check` se queda en "waiting for data" | `ros2 topic list`: el nombre del tópico de la cámara no coincide con `topics.*` del YAML. |
-| El tag no se detecta | Tag arrugado o con reflejos; margen blanco cortado; más de ~2,5 m; mucha inclinación. |
-| La distancia del tag tiene un error fijo | Posición de la cámara (`x`) mal medida. |
-| La distancia del tag tiene un error en porcentaje | Calibración: `fovy_deg` (C270) o `tag_size` (¿el cuadrado negro mide 21 cm?). |
-| El robot no se mueve aunque el estado es `FOLLOW` | `/parada` activa; el freno ve algo (`/freno_obstaculo`); batería baja (`/battery_state`). |
-| No se oye nada | `speaker_node.device` vacío o mal (`aplay -L`); `journalctl -u social-nav` dice "aplay not found". |
-| El robot gira al revés | Signo del LiDAR (paso 3) o `yaw` de la cámara (paso 4). |
+| `sensor_check` stays at "waiting for data" | `ros2 topic list`: the camera topic name does not match `topics.*` in the YAML. |
+| The tag is not detected | Crumpled tag or reflections; white margin cut off; beyond ~2.5 m; too much tilt. |
+| The tag distance has a fixed error | Camera position (`x`) measured wrong. |
+| The tag distance has a percentage error | Calibration: `fovy_deg` (C270) or `tag_size` (does the black square have the configured size?). |
+| The robot does not move although the state is `FOLLOW` | `/parada` active; the brake sees something (`/freno_obstaculo`); low battery (`/battery_state`). |
+| Nothing is heard | `speaker_node.device` empty or wrong (`aplay -L`); `journalctl -u social-nav` says "aplay not found". |
+| The robot turns the wrong way | LiDAR sign (step 3) or camera `yaw` (step 4). |

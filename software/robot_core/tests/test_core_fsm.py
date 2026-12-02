@@ -1,227 +1,227 @@
-"""Transiciones de la FSM (docs/arquitectura_v2.md §6 y §8)."""
+"""FSM transitions (docs/architecture_v2.md §6 and §8)."""
 import pytest
 
-from robot_core.core.estado import AUTORIDAD, Estado
-from robot_core.core.eventos import Evento, Tipo
-from robot_core.core.fsm import CAMARA, FSM, STUBS
+from robot_core.core.state import AUTHORITY, State
+from robot_core.core.events import Event, EventType
+from robot_core.core.fsm import CAMERA, FSM, STUBS
 
 DT = 0.05
 
 
-def ev(*tipos):
-    return [Evento(t) for t in tipos]
+def ev(*types):
+    return [Event(t) for t in types]
 
 
-def correr(f, segundos, eventos=()):
-    """Avanza a 20 Hz; devuelve [(t, voz)]."""
+def run(f, seconds, events=()):
+    """Advance at 20 Hz; returns [(t, voice)]."""
     out = []
-    for i in range(round(segundos / DT)):
-        out += [(round((i + 1) * DT, 2), v) for v in f.paso(DT, eventos)]
+    for i in range(round(seconds / DT)):
+        out += [(round((i + 1) * DT, 2), v) for v in f.step(DT, events)]
     return out
 
 
-def test_arranca_en_follow_y_dice_guiame_una_sola_vez():
+def test_starts_in_follow_and_says_ready_only_once():
     f = FSM()
-    assert f.estado == Estado.FOLLOW
-    assert f.paso(DT, ev(Tipo.PERSONA_VISTA)) == ["guiame"]
-    assert f.paso(DT, ev(Tipo.PERSONA_VISTA)) == []
-    assert f.estado == Estado.FOLLOW
+    assert f.state == State.FOLLOW
+    assert f.step(DT, ev(EventType.PERSON_SEEN)) == ["ready_follow"]
+    assert f.step(DT, ev(EventType.PERSON_SEEN)) == []
+    assert f.state == State.FOLLOW
 
 
 def test_follow_lost_follow():
     f = FSM()
-    f.paso(DT, ev(Tipo.PERSONA_PERDIDA))
-    assert (f.estado, f.previo, f.t_en_estado) == (Estado.LOST, Estado.FOLLOW, 0.0)
-    assert f.paso(DT, ev(Tipo.PERSONA_VISTA)) == ["encontrado"]
-    assert (f.estado, f.previo) == (Estado.FOLLOW, Estado.LOST)
+    f.step(DT, ev(EventType.PERSON_LOST))
+    assert (f.state, f.previous, f.t_in_state) == (State.LOST, State.FOLLOW, 0.0)
+    assert f.step(DT, ev(EventType.PERSON_SEEN)) == ["found"]
+    assert (f.state, f.previous) == (State.FOLLOW, State.LOST)
 
 
-def test_lost_habla_a_los_1_5_s_y_repite_cada_5():
-    f = FSM(Estado.LOST)
-    assert correr(f, 12.0) == [(1.5, "perdido"), (6.5, "perdido"), (11.5, "perdido")]
-    assert f.estado == Estado.LOST
+def test_lost_speaks_after_1_5_s_and_repeats_every_5():
+    f = FSM(State.LOST)
+    assert run(f, 12.0) == [(1.5, "lost"), (6.5, "lost"), (11.5, "lost")]
+    assert f.state == State.LOST
 
 
-def test_oclusion_corta_no_llega_a_decir_perdido():
+def test_short_occlusion_does_not_say_lost():
     f = FSM()
-    f.paso(DT, ev(Tipo.PERSONA_PERDIDA))
-    assert correr(f, 1.0) == []
-    assert f.paso(DT, ev(Tipo.PERSONA_VISTA)) == ["encontrado"]
+    f.step(DT, ev(EventType.PERSON_LOST))
+    assert run(f, 1.0) == []
+    assert f.step(DT, ev(EventType.PERSON_SEEN)) == ["found"]
 
 
-def test_reentrar_en_lost_reinicia_los_temporizadores():
-    f = FSM(Estado.LOST)
-    correr(f, 3.0)
-    f.paso(DT, ev(Tipo.PERSONA_VISTA))
-    f.paso(DT, ev(Tipo.PERSONA_PERDIDA))
-    assert correr(f, 2.0) == [(1.5, "perdido")]
+def test_reentering_lost_restarts_the_timers():
+    f = FSM(State.LOST)
+    run(f, 3.0)
+    f.step(DT, ev(EventType.PERSON_SEEN))
+    f.step(DT, ev(EventType.PERSON_LOST))
+    assert run(f, 2.0) == [(1.5, "lost")]
 
 
-def test_lejos_habla_con_pausa_y_no_cambia_de_estado():
+def test_too_far_speaks_with_a_pause_and_keeps_the_state():
     f = FSM()
-    voces = correr(f, 11.0, ev(Tipo.PERSONA_LEJOS))
-    assert [v for _, v in voces] == ["lejos"] * 3 and f.estado == Estado.FOLLOW
-    assert voces[1][0] - voces[0][0] == pytest.approx(5.0, abs=0.06)
+    voices = run(f, 11.0, ev(EventType.PERSON_FAR))
+    assert [v for _, v in voices] == ["too_far"] * 3 and f.state == State.FOLLOW
+    assert voices[1][0] - voices[0][0] == pytest.approx(5.0, abs=0.06)
 
 
-def test_lejos_se_ignora_en_lost():
-    f = FSM(Estado.LOST)
-    assert f.paso(DT, ev(Tipo.PERSONA_LEJOS)) == []
+def test_too_far_is_ignored_in_lost():
+    f = FSM(State.LOST)
+    assert f.step(DT, ev(EventType.PERSON_FAR)) == []
 
 
-def test_signal_entra_con_voz_y_sale_a_los_3_s():
-    f = FSM(Estado.APPROACH)
-    assert f.paso(DT, ev(Tipo.ESQUINA_ALCANZADA)) == ["esquina"]
-    assert f.estado == Estado.SIGNAL
-    correr(f, 2.9)
-    assert f.estado == Estado.SIGNAL
-    correr(f, 0.1)
-    assert f.estado == Estado.TURN_AROUND
+def test_signal_enters_with_voice_and_leaves_after_3_s():
+    f = FSM(State.APPROACH)
+    assert f.step(DT, ev(EventType.CORNER_REACHED)) == ["corner"]
+    assert f.state == State.SIGNAL
+    run(f, 2.9)
+    assert f.state == State.SIGNAL
+    run(f, 0.1)
+    assert f.state == State.TURN_AROUND
 
 
-def test_signal_ignora_eventos_de_seguimiento():
-    f = FSM(Estado.SIGNAL)
-    f.paso(DT, ev(Tipo.PERSONA_PERDIDA, Tipo.PERSONA_VISTA))
-    assert f.estado == Estado.SIGNAL
+def test_signal_ignores_tracking_events():
+    f = FSM(State.SIGNAL)
+    f.step(DT, ev(EventType.PERSON_LOST, EventType.PERSON_SEEN))
+    assert f.state == State.SIGNAL
 
 
-def test_navegacion_gana_a_seguimiento_en_el_mismo_tick():
+def test_navigation_beats_tracking_in_the_same_tick():
     f = FSM()
-    f.paso(DT, [Evento(Tipo.PERSONA_PERDIDA), Evento(Tipo.ESQUINA_LIDAR)])
-    assert f.estado == Estado.APPROACH
+    f.step(DT, [Event(EventType.PERSON_LOST), Event(EventType.CORNER_LIDAR)])
+    assert f.state == State.APPROACH
 
 
-@pytest.mark.parametrize("inicial", [Estado.FOLLOW, Estado.LOST])
-@pytest.mark.parametrize("rol", ["esquina_inicio", "esquina_lejana"])
-def test_cualquier_esquina_avisada_lleva_a_approach(inicial, rol):
-    f = FSM(inicial)
-    assert f.paso(DT, [Evento(Tipo.ESQUINA_VISTA, {"rol": rol})]) == ["apartate"]
-    assert f.estado == Estado.APPROACH
+@pytest.mark.parametrize("initial", [State.FOLLOW, State.LOST])
+@pytest.mark.parametrize("role", ["start_corner", "far_corner"])
+def test_any_reported_corner_leads_to_approach(initial, role):
+    f = FSM(initial)
+    assert f.step(DT, [Event(EventType.CORNER_SEEN, {"role": role})]) == ["step_aside"]
+    assert f.state == State.APPROACH
 
 
-def test_maniobra_completa_estados_y_voces():
-    f = FSM(Estado.APPROACH)
-    assert [v for _, v in correr(f, 33.0)] == ["apartate", "apartate"]         # a los 22 y 32 s
-    assert f.paso(DT, ev(Tipo.ESQUINA_ALCANZADA)) == ["esquina"]
-    correr(f, 3.0)
-    assert f.estado == Estado.TURN_AROUND
-    assert f.paso(DT, ev(Tipo.PERSONA_DETRAS)) == [] and f.estado == Estado.TURN_AROUND
-    assert f.paso(DT, ev(Tipo.VUELTA_COMPLETA)) == ["ponte_detras"] and f.estado == Estado.WAIT_PERSON
-    assert [v for _, v in correr(f, 12.0)] == ["ponte_detras"] * 2
-    assert f.paso(DT, ev(Tipo.PERSONA_DETRAS)) == ["sigueme"] and f.estado == Estado.GUIDE
-    assert correr(f, 20.0, ev(Tipo.PERSONA_DETRAS, Tipo.ESQUINA_VISTA, Tipo.PERSONA_PERDIDA)) == []
+def test_full_manoeuvre_states_and_voices():
+    f = FSM(State.APPROACH)
+    assert [v for _, v in run(f, 33.0)] == ["step_aside", "step_aside"]         # at 22 and 32 s
+    assert f.step(DT, ev(EventType.CORNER_REACHED)) == ["corner"]
+    run(f, 3.0)
+    assert f.state == State.TURN_AROUND
+    assert f.step(DT, ev(EventType.PERSON_BEHIND)) == [] and f.state == State.TURN_AROUND
+    assert f.step(DT, ev(EventType.TURN_COMPLETE)) == ["get_behind"] and f.state == State.WAIT_PERSON
+    assert [v for _, v in run(f, 12.0)] == ["get_behind"] * 2
+    assert f.step(DT, ev(EventType.PERSON_BEHIND)) == ["follow_me"] and f.state == State.GUIDE
+    assert run(f, 20.0, ev(EventType.PERSON_BEHIND, EventType.CORNER_SEEN, EventType.PERSON_LOST)) == []
 
 
-def test_guide_llega_al_inicio_dice_llegamos_y_en_done_no_cambia_nada():
-    f = FSM(Estado.GUIDE)
-    assert f.paso(DT, ev(Tipo.INICIO_ALCANZADO)) == ["llegamos"] and f.estado == Estado.DONE
-    assert correr(f, 20.0, ev(Tipo.PERSONA_DETRAS, Tipo.PERSONA_PERDIDA, Tipo.INICIO_ALCANZADO)) == []
-    assert f.estado == Estado.DONE
+def test_guide_reaches_the_start_says_arrived_and_nothing_changes_in_done():
+    f = FSM(State.GUIDE)
+    assert f.step(DT, ev(EventType.START_REACHED)) == ["arrived"] and f.state == State.DONE
+    assert run(f, 20.0, ev(EventType.PERSON_BEHIND, EventType.PERSON_LOST, EventType.START_REACHED)) == []
+    assert f.state == State.DONE
 
 
-def test_bloqueo_en_guide_vuelve_sin_repetir_sigueme():
-    f = FSM(Estado.GUIDE)
-    assert f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO)) == ["permiso"]
-    assert f.paso(DT, [Evento(Tipo.OBSTACULO_LIBRE, {"motivo": "libre"})]) == [] and f.estado == Estado.GUIDE
+def test_block_in_guide_returns_without_repeating_follow_me():
+    f = FSM(State.GUIDE)
+    assert f.step(DT, ev(EventType.DYNAMIC_OBSTACLE)) == ["excuse_me"]
+    assert f.step(DT, [Event(EventType.OBSTACLE_CLEAR, {"reason": "clear"})]) == [] and f.state == State.GUIDE
 
 
-def test_una_sola_transicion_por_tick():
+def test_only_one_transition_per_tick():
     f = FSM()
-    f.paso(DT, ev(Tipo.PERSONA_PERDIDA, Tipo.PERSONA_VISTA))
-    assert f.estado == Estado.LOST
+    f.step(DT, ev(EventType.PERSON_LOST, EventType.PERSON_SEEN))
+    assert f.state == State.LOST
 
 
-@pytest.mark.parametrize("inicial", [Estado.FOLLOW, Estado.LOST, Estado.SIGNAL])
-def test_enlace_caido_congela_y_al_volver_retoma(inicial):
-    f = FSM(inicial)
-    correr(f, 1.0)
-    assert f.paso(DT, ev(Tipo.ENLACE_CAIDO)) == ["sin_conexion"]
-    t = f.t_en_estado
-    assert correr(f, 20.0) == []
-    assert f.paso(DT, ev(Tipo.PERSONA_PERDIDA, Tipo.PERSONA_VISTA, Tipo.ESQUINA_ALCANZADA)) == []
-    assert (f.estado, f.t_en_estado, f.congelado) == (inicial, t, True)
-    f.paso(DT, ev(Tipo.ENLACE_OK))
-    assert not f.congelado and f.estado == inicial and f.t_en_estado == pytest.approx(t + DT)
+@pytest.mark.parametrize("initial", [State.FOLLOW, State.LOST, State.SIGNAL])
+def test_link_down_freezes_and_resumes_when_back(initial):
+    f = FSM(initial)
+    run(f, 1.0)
+    assert f.step(DT, ev(EventType.LINK_DOWN)) == ["no_link"]
+    t = f.t_in_state
+    assert run(f, 20.0) == []
+    assert f.step(DT, ev(EventType.PERSON_LOST, EventType.PERSON_SEEN, EventType.CORNER_REACHED)) == []
+    assert (f.state, f.t_in_state, f.frozen) == (initial, t, True)
+    f.step(DT, ev(EventType.LINK_OK))
+    assert not f.frozen and f.state == initial and f.t_in_state == pytest.approx(t + DT)
 
 
-def test_congelada_en_lost_retoma_el_temporizador():
-    f = FSM(Estado.LOST)
-    correr(f, 1.0)
-    f.paso(DT, ev(Tipo.ENLACE_CAIDO))
-    correr(f, 10.0)
-    f.paso(DT, ev(Tipo.ENLACE_OK))                      # t = 1.05
-    assert correr(f, 1.0) == [(0.45, "perdido")]
+def test_frozen_in_lost_resumes_the_timer():
+    f = FSM(State.LOST)
+    run(f, 1.0)
+    f.step(DT, ev(EventType.LINK_DOWN))
+    run(f, 10.0)
+    f.step(DT, ev(EventType.LINK_OK))                      # t = 1.05
+    assert run(f, 1.0) == [(0.45, "lost")]
 
 
-def test_enlace_caido_repetido_habla_una_vez_y_ok_junto_a_eventos():
+def test_repeated_link_down_speaks_once_and_ok_together_with_events():
     f = FSM()
-    f.paso(DT, ev(Tipo.ENLACE_CAIDO))
-    assert f.paso(DT, ev(Tipo.ENLACE_CAIDO)) == []
-    f.paso(DT, ev(Tipo.PERSONA_PERDIDA, Tipo.ENLACE_OK))     # el enlace se procesa primero
-    assert f.estado == Estado.LOST
+    f.step(DT, ev(EventType.LINK_DOWN))
+    assert f.step(DT, ev(EventType.LINK_DOWN)) == []
+    f.step(DT, ev(EventType.PERSON_LOST, EventType.LINK_OK))     # the link is processed first
+    assert f.state == State.LOST
 
 
-def test_tablas_completas_y_stubs_declarados():
-    assert set(AUTORIDAD) == set(CAMARA) == set(Estado)
-    assert set(Estado) - STUBS == {Estado.FOLLOW, Estado.LOST, Estado.APPROACH, Estado.SIGNAL,
-                                   Estado.TURN_AROUND, Estado.WAIT_PERSON, Estado.BLOQUEADO_DINAMICO,
-                                   Estado.GUIDE, Estado.DONE}
-    assert CAMARA[Estado.FOLLOW] == CAMARA[Estado.LOST] == (1, 25, 25)
-    assert CAMARA[Estado.GUIDE] == (3, 3, 25)
+def test_complete_tables_and_declared_stubs():
+    assert set(AUTHORITY) == set(CAMERA) == set(State)
+    assert set(State) - STUBS == {State.FOLLOW, State.LOST, State.APPROACH, State.SIGNAL,
+                                   State.TURN_AROUND, State.WAIT_PERSON, State.DYNAMIC_BLOCKED,
+                                   State.GUIDE, State.DONE}
+    assert CAMERA[State.FOLLOW] == CAMERA[State.LOST] == (1, 25, 25)
+    assert CAMERA[State.GUIDE] == (3, 3, 25)
 
 
-# --- BLOQUEADO_DINAMICO ---------------------------------------------------------------------------
-@pytest.mark.parametrize("origen", [Estado.FOLLOW, Estado.APPROACH, Estado.GUIDE])
-def test_obstaculo_dinamico_bloquea_y_libre_vuelve_al_previo_sin_voz(origen):
-    f = FSM(origen)
-    assert f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO)) == ["permiso"]
-    assert f.estado == Estado.BLOQUEADO_DINAMICO and f.previo == origen
-    assert f.paso(DT, [Evento(Tipo.OBSTACULO_LIBRE, {"motivo": "libre"})]) == []
-    assert f.estado == origen
+# --- DYNAMIC_BLOCKED ---------------------------------------------------------------------------
+@pytest.mark.parametrize("source", [State.FOLLOW, State.APPROACH, State.GUIDE])
+def test_dynamic_obstacle_blocks_and_clear_returns_to_previous_without_voice(source):
+    f = FSM(source)
+    assert f.step(DT, ev(EventType.DYNAMIC_OBSTACLE)) == ["excuse_me"]
+    assert f.state == State.DYNAMIC_BLOCKED and f.previous == source
+    assert f.step(DT, [Event(EventType.OBSTACLE_CLEAR, {"reason": "clear"})]) == []
+    assert f.state == source
 
 
-def test_bloqueado_en_guide_ignora_persona_no_detras_y_vuelve_a_guide():
-    f = FSM(Estado.GUIDE)
-    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
-    f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS))
-    assert f.estado == Estado.BLOQUEADO_DINAMICO
-    f.paso(DT, [Evento(Tipo.OBSTACULO_LIBRE, {"motivo": "libre"})])
-    assert f.estado == Estado.GUIDE                      # el PC lo reemite si sigue sin verla
-    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == ["ponte_detras"] and f.estado == Estado.WAIT_PERSON
+def test_blocked_in_guide_ignores_person_not_behind_and_returns_to_guide():
+    f = FSM(State.GUIDE)
+    f.step(DT, ev(EventType.DYNAMIC_OBSTACLE))
+    f.step(DT, ev(EventType.PERSON_NOT_BEHIND))
+    assert f.state == State.DYNAMIC_BLOCKED
+    f.step(DT, [Event(EventType.OBSTACLE_CLEAR, {"reason": "clear"})])
+    assert f.state == State.GUIDE                      # the PC sends it again if it still does not see them
+    assert f.step(DT, ev(EventType.PERSON_NOT_BEHIND)) == ["get_behind"] and f.state == State.WAIT_PERSON
 
 
-def test_bloqueado_ignora_eventos_de_seguimiento():
+def test_blocked_ignores_tracking_events():
     f = FSM()
-    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
-    f.paso(DT, ev(Tipo.PERSONA_PERDIDA, Tipo.ESQUINA_VISTA))
-    assert f.estado == Estado.BLOQUEADO_DINAMICO
+    f.step(DT, ev(EventType.DYNAMIC_OBSTACLE))
+    f.step(DT, ev(EventType.PERSON_LOST, EventType.CORNER_SEEN))
+    assert f.state == State.DYNAMIC_BLOCKED
 
 
-def test_permiso_se_repite_una_sola_vez_a_los_4_s():
+def test_excuse_me_is_repeated_only_once_after_4_s():
     f = FSM()
-    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
-    assert correr(f, 6.0) == [(4.0, "permiso")]      # la entrada ya dijo "permiso" una vez
+    f.step(DT, ev(EventType.DYNAMIC_OBSTACLE))
+    assert run(f, 6.0) == [(4.0, "excuse_me")]      # the entry already said "excuse_me" once
 
 
-def test_bloqueado_vuelve_solo_a_los_10_s():
-    f = FSM(Estado.APPROACH)
-    f.paso(DT, ev(Tipo.OBSTACULO_DINAMICO))
-    correr(f, 9.8)
-    assert f.estado == Estado.BLOQUEADO_DINAMICO
-    correr(f, 0.4)
-    assert f.estado == Estado.APPROACH
+def test_blocked_returns_by_itself_after_10_s():
+    f = FSM(State.APPROACH)
+    f.step(DT, ev(EventType.DYNAMIC_OBSTACLE))
+    run(f, 9.8)
+    assert f.state == State.DYNAMIC_BLOCKED
+    run(f, 0.4)
+    assert f.state == State.APPROACH
 
 
-def test_bloqueado_dinamico_con_autoridad_de_navegacion_y_camara_d415():
-    from robot_core.core.estado import Autoridad
-    assert AUTORIDAD[Estado.BLOQUEADO_DINAMICO] == Autoridad.NAVEGACION
-    assert CAMARA[Estado.BLOQUEADO_DINAMICO] == CAMARA[Estado.FOLLOW]
+def test_dynamic_blocked_has_navigation_authority_and_d415_camera():
+    from robot_core.core.state import Authority
+    assert AUTHORITY[State.DYNAMIC_BLOCKED] == Authority.NAVIGATION
+    assert CAMERA[State.DYNAMIC_BLOCKED] == CAMERA[State.FOLLOW]
 
 
-def test_fase_2_espera_a_la_persona_y_termina_en_el_inicio():
-    f = FSM(Estado.GUIDE)
-    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == ["ponte_detras"] and f.estado == Estado.WAIT_PERSON
-    assert f.paso(DT, ev(Tipo.PERSONA_DETRAS)) == ["sigueme"] and f.estado == Estado.GUIDE
-    assert f.paso(DT, ev(Tipo.INICIO_ALCANZADO)) == ["llegamos"] and f.estado == Estado.DONE
-    assert f.paso(DT, ev(Tipo.PERSONA_NO_DETRAS)) == [] and f.estado == Estado.DONE
+def test_phase_2_waits_for_the_person_and_ends_at_the_start():
+    f = FSM(State.GUIDE)
+    assert f.step(DT, ev(EventType.PERSON_NOT_BEHIND)) == ["get_behind"] and f.state == State.WAIT_PERSON
+    assert f.step(DT, ev(EventType.PERSON_BEHIND)) == ["follow_me"] and f.state == State.GUIDE
+    assert f.step(DT, ev(EventType.START_REACHED)) == ["arrived"] and f.state == State.DONE
+    assert f.step(DT, ev(EventType.PERSON_NOT_BEHIND)) == [] and f.state == State.DONE
 

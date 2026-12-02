@@ -1,8 +1,8 @@
-# Diccionario de tags por ROL (docs/arquitectura_v2.md §8). El código usa roles, nunca IDs sueltos.
-# tamano: lado del cuadrado negro impreso [m], ajustado con calibracion/20261130_18* (D415). camara: d415 (frente) o c270 (atrás).
-familia: tag36h11
+# Tag dictionary by ROLE (docs/architecture_v2.md §8). The code uses roles, never bare IDs.
+# size: side of the printed black square [m], adjusted with calibration/20261130_18* (D415). camera: d415 (front) or c270 (rear).
+family: tag36h11
 roles:
-  persona_espalda:  {ids: [0, 4], tamano: 0.0755, camara: d415}
-  persona_pecho:    {ids: [1, 5], tamano: 0.0755, camara: c270}
-  esquina_inicio:   {ids: [3], tamano: 0.141, camara: d415}     # llegada del regreso (fase 2)
-  esquina_lejana:   {ids: [6], tamano: 0.140, camara: d415}     # fin de la fase 1
+  person_back:   {ids: [0, 4], size: 0.0755, camera: d415}
+  person_chest:  {ids: [1, 5], size: 0.0755, camera: c270}
+  start_corner:  {ids: [3], size: 0.141, camera: d415}     # arrival of the return (phase 2)
+  far_corner:    {ids: [6], size: 0.140, camera: d415}     # end of phase 1

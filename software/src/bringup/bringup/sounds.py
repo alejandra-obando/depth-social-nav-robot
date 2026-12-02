@@ -16,15 +16,15 @@ RATE = 22050
 
 # alert -> phrase (Spanish, as in the exam plan).
 PHRASES = {
-    "start": "Ya estoy listo, te sigo",                           # phase 1 starts (back tag first seen)
-    "obstacle": "Cuidado. Obstáculo",                            # VFH slows the robot down
-    "lost": "Espera. No veo",                                    # LOST (repeated)
-    "found": "Te encontré",                                      # LOST -> FOLLOW, WAIT_PERSON -> GUIDE
-    "aside": "Llegamos a la esquina. Hazte a un lado, por favor",  # far corner recognised: the robot goes to it
-    "corner": "Fase uno completa. Ahora te guío de regreso",     # 0.7 m from the far corner: end-of-phase signal
-    "guide": "Sígueme",                                          # phase 2 starts (chest tag seen)
-    "wait": "Te espero",                                         # WAIT_PERSON (repeated)
-    "done": "Llegamos. Fin del recorrido",                       # start corner reached
+    "start": "Ya estoy listo, te sigo",                           # "I'm ready, I'll follow you": phase 1 starts (back tag first seen)
+    "obstacle": "Cuidado. Obstáculo",                            # "Careful. Obstacle": VFH slows the robot down
+    "lost": "Espera. No veo",                                    # "Wait. I can't see": LOST (repeated)
+    "found": "Te encontré",                                      # "Found you": LOST -> FOLLOW, WAIT_PERSON -> GUIDE
+    "aside": "Llegamos a la esquina. Hazte a un lado, por favor",  # "We reached the corner. Please step aside": far corner recognised
+    "corner": "Fase uno completa. Ahora te guío de regreso",     # "Phase one complete. Now I'll guide you back": end-of-phase signal
+    "guide": "Sígueme",                                          # "Follow me": phase 2 starts (chest tag seen)
+    "wait": "Te espero",                                         # "I'll wait for you": WAIT_PERSON (repeated)
+    "done": "Llegamos. Fin del recorrido",                       # "We arrived. End of the route": start corner reached
 }
 
 # Fallback beeps: each a list of (frequency [Hz], duration [s]); frequency 0 is silence.

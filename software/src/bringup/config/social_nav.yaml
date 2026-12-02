@@ -44,7 +44,7 @@ social_nav_node:
     approach_timeout: 25.0      # stop the approach if the corner is not reached in this time [s]
     far_corner_radius: 3.5      # LiDAR corner accepted this close to where the odometry expects it [m]
     home_corner_radius: 1.5     # (wide: works in a room that is not room_size; set room_size anyway)
-    obstacle_speed: 0.5         # "Ten cuidado con los obstáculos" when VFH slows below this factor
+    obstacle_speed: 0.5         # "Ten cuidado con los obstáculos" (Watch out for the obstacles) when VFH slows below this factor
 
     # Relative names, as in the second term: they work with a namespace too.
     topics:
