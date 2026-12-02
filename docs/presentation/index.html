@@ -1,0 +1,769 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social guide robot — Rational Unified Process</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>* { margin: 0 } body { font: 32px/1.2 sans-serif; background: #1a1d24 }
+.slide > section { width: 1920px; height: 1080px; overflow: hidden; box-sizing: border-box; position: relative; isolation: isolate }
+h1 { font-size: 96px } h2 { font-size: 64px } h3 { font-size: 44px }
+table { width: 100%; border-collapse: separate; border-spacing: 0; border: solid #0003; border-width: 2px 0 0 2px }
+th, td { padding: .35em .6em; text-align: left; border: solid #0003; border-width: 0 2px 2px 0 }
+section.dark table, section.dark th, section.dark td { border-color: #ffffff2a }
+th { font-weight: 600 } x-shape, x-icon { display: block } x-connector { display: none }
+section .xc { color: #8A7F6C } section.dark .xc { color: #5D7699 }
+.rise, .fade-in, .bar { animation: none !important }
+
+.slide { width: 1920px; height: 1080px; zoom: var(--z, 0.5); margin: 24px auto 0; box-shadow: 0 8px 40px #0008 }
+.speaker-notes { max-width: 1100px; margin: 14px auto 40px; padding: 0 24px; font: 18px/1.5 Inter, Arial, sans-serif; color: #c9d2dc }
+.speaker-notes b { color: #fff } .page-title { font: 600 28px Inter, Arial, sans-serif; color: #fff; text-align: center; padding: 28px 16px 0 }
+:root {
+  --dark: #0D1524;
+  --dark-2: #16233A;
+  --line-dark: #2A3B57;
+  --light: #F3F0E8;
+  --card: #FBFAF6;
+  --line: #DCD4C4;
+  --ink: #14202F;
+  --muted: #4A5568;
+  --muted-dark: #B8C6D6;
+  --text-dark: #EAF0F6;
+  --cyan: #3FC1E0;
+  --cyan-text: #126A82;
+  --orange: #F28C28;
+  --orange-text: #A34E08;
+}
+
+body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); }
+
+section {
+  background: var(--light);
+  color: var(--ink);
+  padding: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+section.dark { background: var(--dark); color: var(--text-dark); }
+
+h1, h2, h3 { font-family: 'Space Grotesk', Arial, sans-serif; }
+h1 { font-size: 112px; font-weight: 700; line-height: 1.04; letter-spacing: -2px; }
+h2 { font-size: 64px; font-weight: 600; line-height: 1.1; letter-spacing: -1px; }
+h3 { font-size: 36px; font-weight: 600; line-height: 1.15; }
+
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--orange-text); }
+section.dark .eyebrow { color: var(--cyan); }
+
+.lead { font-size: 30px; line-height: 1.4; color: var(--muted); }
+section.dark .lead { color: var(--muted-dark); }
+
+.label { font-size: 24px; line-height: 1.35; color: var(--muted); }
+section.dark .label { color: var(--muted-dark); }
+
+.heading { display: flex; flex-direction: column; gap: 14px; }
+
+.row { display: flex; gap: 32px; }
+.col { display: flex; flex-direction: column; gap: 20px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+section.dark .card { background: var(--dark-2); border: 1px solid var(--line-dark); }
+
+.card .name { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 30px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+section.dark .card .name { color: var(--text-dark); }
+.card .desc { font-size: 24px; line-height: 1.35; color: var(--muted); }
+section.dark .card .desc { color: var(--muted-dark); }
+.card .chip { font-size: 24px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--orange-text); }
+section.dark .card .chip { color: var(--cyan); }
+
+.card.active { border: 3px solid var(--orange); }
+section.dark .card.active { border: 3px solid var(--cyan); }
+
+.big-number { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1; color: var(--cyan); letter-spacing: -2px; }
+section.light-num .big-number { color: var(--cyan-text); }
+
+.pill { font-size: 24px; font-weight: 600; padding: 10px 22px; border-radius: 999px; background: var(--dark-2); color: var(--text-dark); border: 1px solid var(--line-dark); }
+.pill.light { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+
+.media { border-radius: 18px; border: 1px solid var(--line-dark); box-shadow: 0 12px 48px rgba(0, 0, 0, .35); }
+
+.note { font-size: 24px; line-height: 1.35; color: var(--muted); border-left: 6px solid var(--orange); padding: 6px 0 6px 22px; }
+section.dark .note { color: var(--muted-dark); border-left: 6px solid var(--cyan); }
+
+.list { font-size: 24px; line-height: 1.35; color: var(--muted); padding-left: 30px; display: flex; flex-direction: column; gap: 10px; }
+section.dark .list { color: var(--muted-dark); }
+
+/* explanations and code */
+.explain { background: #E1EEF2; border-radius: 14px; padding: 18px 24px; display: flex; flex-direction: column; gap: 6px; }
+section.dark .explain { background: #12304A; }
+.explain .q { font-size: 24px; font-weight: 600; letter-spacing: 1px; color: var(--cyan-text); }
+section.dark .explain .q { color: var(--cyan); }
+.explain .r { font-size: 24px; line-height: 1.35; color: var(--ink); }
+section.dark .explain .r { color: var(--text-dark); }
+.code { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 24px; line-height: 1.3; color: #6B5E4A; }
+section.dark .code { color: #8FA3BC; }
+.formula { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 24px; line-height: 1.45; color: var(--ink); background: #ECE6D9; border-radius: 10px; padding: 12px 18px; }
+section.dark .formula { color: var(--text-dark); background: #1B2D49; }
+.step { display: flex; gap: 22px; }
+.step .n { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 700; line-height: 1; width: 40px; color: var(--cyan-text); }
+section.dark .step .n { color: var(--cyan); }
+.step .t { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 30px; font-weight: 600; line-height: 1.2; }
+.step .d { font-size: 24px; line-height: 1.35; color: var(--muted); }
+section.dark .step .d { color: var(--muted-dark); }
+
+/* diagrams */
+.box { position: absolute; box-sizing: border-box; border-radius: 14px; padding: 16px 22px; display: flex; flex-direction: column; justify-content: center; gap: 6px; background: var(--card); border: 2px solid var(--line); }
+section.dark .box { background: var(--dark-2); border: 2px solid var(--line-dark); }
+.box .name { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.15; color: var(--ink); }
+section.dark .box .name { color: var(--text-dark); }
+.box .desc { font-size: 24px; line-height: 1.3; color: var(--muted); }
+section.dark .box .desc { color: var(--muted-dark); }
+.box.accent { border: 2px solid var(--orange); }
+section.dark .box.accent { border: 2px solid var(--cyan); }
+.zone { position: absolute; box-sizing: border-box; border-radius: 20px; background: #ECE6D9; border: 1px solid var(--line); }
+.zone-label { position: absolute; font-size: 24px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--orange-text); }
+section.dark .zone-label { color: var(--cyan); }
+.line-label { position: absolute; font-size: 24px; line-height: 1.25; color: var(--muted); }
+section.dark .line-label { color: var(--muted-dark); }
+x-connector { color: #8A7F6C; border-width: 3px; }
+section.dark x-connector { color: #5D7699; border-width: 3px; }
+
+/* tables */
+table { font-size: 26px; color: var(--ink); }
+section.dark table { color: var(--text-dark); }
+
+/* bars */
+.bar-row { display: flex; align-items: center; gap: 20px; }
+.bar-name { width: 360px; font-size: 24px; color: var(--muted-dark); text-align: right; }
+.bar { height: 34px; border-radius: 6px; background: var(--cyan); }
+.bar-value { font-size: 24px; font-weight: 600; color: var(--text-dark); }
+
+/* motion */
+@keyframes rise-in { from { opacity: 0; transform: translateY(28px); } }
+@keyframes appear { from { opacity: 0; } }
+.rise { animation: rise-in 600ms ease-out both; animation-delay: calc(var(--i, 0) * 110ms); }
+.fade-in { animation: appear 700ms ease-out both; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes grow { from { transform: scaleX(0.02); } }
+.bar { transform-origin: left center; animation: grow 900ms ease-out both; animation-delay: calc(var(--i, 0) * 90ms); }
+</style></head><body><p class="page-title">Social guide robot — Rational Unified Process · speaker notes below each slide</p><div class="slide" id="cover"><section id="cover" class="dark" data-transition="fade" style="flex-direction:row; align-items:center; gap:72px">
+<div class="col" style="width:720px; gap:28px">
+<p class="eyebrow rise" style="--i:0">Final exam · third term</p>
+<h1 class="rise" style="--i:1">Social guide robot</h1>
+<p class="lead rise" style="--i:2">It follows a person along the diagonal of a 7 × 7 m room and then guides them back, built <b style="color:#EAF0F6">following the Rational Unified Process</b> methodology.</p>
+<div class="col rise" style="--i:4; gap:6px">
+<p class="label"><b style="color:#EAF0F6">Alejandra Obando Cortés</b> · Mechatronics Engineering</p>
+<p class="label"><b style="color:#EAF0F6">María Alejandra Bocanegra Jaramillo</b> · Mechatronics Engineering</p>
+<p class="label"><b style="color:#EAF0F6">Eduardo Galeano</b> · Mechanical Engineering</p>
+<p class="label" style="color:#3FC1E0">Universidad Autónoma de Occidente</p>
+</div>
+</div>
+<div class="col fade-in" style="--i:2; flex:1; gap:16px">
+<img class="media" src="media/drone_360.gif" alt="Drone view orbiting 360 degrees around the 3D point cloud of the robot's real run" style="width:872px; height:490px; object-fit:cover">
+<p class="label">Real point cloud of the run, recorded by the robot</p>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 1.</b> Introduce the team. The idea in one sentence: the robot follows the person to the opposite corner, recognises it, turns around and guides the person back without ever being more than one and a half metres away. The image on the right is not a simulation: it is the depth camera point cloud recorded in the real run. We tell the project through the four phases of the Rational Unified Process: inception, elaboration, construction and transition.</p><div class="slide" id="method"><section id="method">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process methodology</p>
+<h2>Following the Rational Unified Process: the robot's functions</h2>
+</div>
+<table class="fade-in" style="font-size:26px">
+<tr><th style="width:21%">Function</th><th style="width:43%">What it does</th><th style="width:14%">Where it runs</th><th style="width:11%">Unit tests</th><th style="width:11%">Integration tests</th></tr>
+<tr><td>1. Person tracking</td><td>Detects the tags, estimates with a Kalman filter, controls distance and heading, searches if it loses the person</td><td>Laptop</td><td>59</td><td>15</td></tr>
+<tr><td>2. Decision and safety</td><td>State machine, two-layer arbiter, link and timeouts</td><td>Raspberry Pi</td><td>58</td><td>10</td></tr>
+<tr><td>3. Navigation</td><td>Grid and dynamic blocking, vector field histogram, A-star path, corner manoeuvre</td><td>Raspberry Pi</td><td>52</td><td>16</td></tr>
+<tr><td>4. 3D recording</td><td>Stores the depth without slowing the control loop and builds the video at the end</td><td>Pi and laptop</td><td>4</td><td>—</td></tr>
+</table>
+<div class="row" style="gap:28px; align-items:stretch">
+<div class="explain rise" style="--i:2; flex:1"><p class="q">Unit test</p><p class="r">Checks a single piece with made-up data. Example: the arbiter stops the robot if nobody sends commands for 300 ms.</p></div>
+<div class="explain rise" style="--i:3; flex:1"><p class="q">Integration test</p><p class="r">Joins several pieces and runs a complete situation. Example: the whole diagonal with boxes and people crossing.</p></div>
+</div>
+<p class="code">All of them: cd software && pc/.venv/bin/python -m pytest   →   214 tests (173 unit + 41 integration)</p>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 2.</b> Following the Rational Unified Process, we split the robot into four functions. Each one went through the four phases: requirements in inception, design in elaboration, code with its tests in construction and trials on the real robot in transition. The next three slides show, for each function, what it does, its unit tests and its integration tests, with the file where each one lives.</p><div class="slide" id="func_tracking"><section id="func_tracking" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Function 1 of 3</p>
+<h2>Person tracking</h2>
+</div>
+<div class="row" style="gap:28px; align-items:flex-start">
+<div class="card rise" style="--i:0; width:430px; gap:14px">
+<p class="chip">Functions</p>
+<div class="col" style="gap:2px"><p class="name">Detect tags</p><p class="code">pc/detection.py</p></div>
+<div class="col" style="gap:2px"><p class="name">Estimate with a Kalman filter</p><p class="code">pc/estimation.py</p></div>
+<div class="col" style="gap:2px"><p class="name">Control and search</p><p class="code">pc/tracking.py</p></div>
+<div class="col" style="gap:2px"><p class="name">Protocol and voice</p><p class="code">pc/protocol.py · pc/pc_voice.py</p></div>
+</div>
+<div class="card rise" style="--i:1; flex:1; gap:12px">
+<p class="chip">Unit tests · 59</p>
+<ul class="list">
+<li>Reaches 0.9 m without oscillating, despite delay and noise</li>
+<li>A single detection does not acquire; 3 frames do</li>
+<li>Short occlusion: recovers; long: speaks and searches</li>
+<li>Searches first on the side the person left by</li>
+<li>Stopped beyond 1.5 m: warns that the person is far</li>
+<li>Kalman filter: position and velocity, bounded extrapolation</li>
+<li>The person behind needs 1 s in a row</li>
+</ul>
+<p class="code">pc/tests/test_tracking · estimation · manoeuvre · protocol · pc_voice</p>
+</div>
+<div class="card active rise" style="--i:2; flex:1; gap:12px">
+<p class="chip">Integration tests · 15</p>
+<ul class="list">
+<li>Full laptop ↔ robot loop over the network</li>
+<li>The robot and laptop protocols match</li>
+<li>Invalid commands and events are rejected</li>
+<li>Someone else crosses between the robot and the followed person</li>
+</ul>
+<p class="code">pc/tests/test_integration.py · test_crossing_between_robot_and_person.py</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 3.</b> The first function runs on the laptop. The unit tests check each piece with made-up data: for example, they simulate a walking person and check that the control reaches 0.9 metres without oscillating, even with the real delay and ramp of the motor. The integration tests join the laptop and the robot core over the network and run complete situations, such as a person crossing in between.</p><div class="slide" id="func_decision"><section id="func_decision">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Function 2 of 3</p>
+<h2>Decision and safety</h2>
+</div>
+<div class="row" style="gap:28px; align-items:flex-start">
+<div class="card rise" style="--i:0; width:430px; gap:14px">
+<p class="chip">Functions</p>
+<div class="col" style="gap:2px"><p class="name">State machine</p><p class="code">robot_core/core/fsm.py</p></div>
+<div class="col" style="gap:2px"><p class="name">Two-layer arbiter</p><p class="code">robot_core/core/arbiter.py</p></div>
+<div class="col" style="gap:2px"><p class="name">Link, timeouts and global state</p><p class="code">robot_core/core/engine.py</p></div>
+</div>
+<div class="card rise" style="--i:1; flex:1; gap:12px">
+<p class="chip">Unit tests · 58</p>
+<ul class="list">
+<li>Starts in Follow and says the phrase only once</li>
+<li>Follow → Lost → Follow; a short occlusion never gets to say “lost”</li>
+<li>Signal lasts 3 s and then it turns around</li>
+<li>Navigation beats tracking in the same cycle</li>
+<li>Wi-Fi down: freezes the state and resumes when it comes back</li>
+<li>STOP always wins; LIMIT only caps the speed</li>
+<li>No odometry or silent navigation: stops after 300 ms</li>
+</ul>
+<p class="code">robot_core/tests/test_core_fsm.py · test_core_arbiter.py · test_core_engine.py</p>
+</div>
+<div class="card active rise" style="--i:2; flex:1; gap:12px">
+<p class="chip">Integration tests · 10</p>
+<ul class="list">
+<li>Full run with a pillar on the way out: the way back goes through the detour</li>
+<li>In Guide, a new fixed obstacle is avoided and the robot returns to the route</li>
+<li>In Guide, something moving: waits and goes on without repeating the phrase</li>
+<li>In Follow, a fixed box: navigation takes control and hands it back</li>
+<li>Approach does not dodge the tag stand (real failure of 30 Nov)</li>
+</ul>
+<p class="code">robot_core/tests/test_core_integration.py</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 4.</b> The second function is the core that runs on the Raspberry Pi. The unit tests check the state machine table, every arbiter mode and the timeouts, without needing the robot: the core does not even import ROS, and a test checks that. The integration tests join the core with navigation in a simulated world and run complete situations. The last one came from a real trial: 0.6 metres from the corner tag, obstacle avoidance mistook the stand for an obstacle and the robot oscillated.</p><div class="slide" id="func_navigation"><section id="func_navigation" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Function 3 of 3</p>
+<h2>Navigation</h2>
+</div>
+<div class="row" style="gap:28px; align-items:flex-start">
+<div class="card rise" style="--i:0; width:430px; gap:14px">
+<p class="chip">Functions</p>
+<div class="col" style="gap:2px"><p class="name">Grid and dynamic blocking</p><p class="code">core/social_navigation.py</p></div>
+<div class="col" style="gap:2px"><p class="name">Vector field histogram</p><p class="code">core/vfh.py</p></div>
+<div class="col" style="gap:2px"><p class="name">A-star path</p><p class="code">core/planner.py</p></div>
+<div class="col" style="gap:2px"><p class="name">Corner manoeuvre and return route</p><p class="code">core/manoeuvre.py</p></div>
+</div>
+<div class="card rise" style="--i:1; flex:1; gap:12px">
+<p class="chip">Unit tests · 52</p>
+<ul class="list">
+<li>Something appearing in the corridor blocks; it is released after 0.5 s clear</li>
+<li>The followed person inside the corridor does not block</li>
+<li>A gap narrower than the robot is not taken; hysteresis between thresholds</li>
+<li>The plan picks the wide gap and prefers known cells near the route</li>
+<li>With no way through, the plan answers “none” quickly</li>
+<li>With no path, it goes on with the fallback return (real failure of 1 Dec)</li>
+<li>The return route removes the detours</li>
+</ul>
+<p class="code">test_core_social_navigation.py · test_core_vfh.py · test_core_planner.py · test_core_manoeuvre.py</p>
+</div>
+<div class="card active rise" style="--i:2; flex:1; gap:12px">
+<p class="chip">Integration tests · 16</p>
+<ul class="list">
+<li>Full diagonal in 6 scenarios with boxes: no collisions, person within 1.5 m</li>
+<li>Something new appearing next to the boxes does block</li>
+<li>Full diagonal with people crossing</li>
+<li>Someone standing still who starts walking in front: stops and says “excuse me”</li>
+<li>If someone hides the tag, it waits instead of searching</li>
+</ul>
+<p class="code">test_core_many_obstacles.py · test_core_people.py</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 5.</b> The third function is navigation. The unit tests check each algorithm separately: the grid, the vector field histogram and the planner. The integration tests run the full diagonal, out and back, in a simulated world with several boxes and people crossing, and check the exam rules: no collisions, the person never more than 1.5 metres away and arrival within 30 centimetres of the start. The test files are in software/robot_core/tests.</p><div class="slide" id="problem"><section id="problem" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Inception · Requirements</p>
+<h2>The problem: follow a person, then guide them</h2>
+</div>
+<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:24px">
+<div class="card rise" style="--i:0">
+<p class="big-number" style="font-size:76px">7 × 7 m</p>
+<p class="desc">Room crossed along the diagonal, from one corner to the opposite one</p>
+</div>
+<div class="card rise" style="--i:1">
+<p class="big-number" style="font-size:76px">1.50 m</p>
+<p class="desc">Maximum distance between the robot and the person, at all times</p>
+</div>
+<div class="card rise" style="--i:2">
+<p class="big-number" style="font-size:76px">2 phases</p>
+<p class="desc">Follow to the far corner and guide back with the person behind</p>
+</div>
+<div class="card rise" style="--i:3">
+<p class="big-number" style="font-size:76px">2 – 3</p>
+<p class="desc">People walking around the room, plus boxes and bags that can be moved</p>
+</div>
+</div>
+<div class="col rise" style="--i:4; gap:18px">
+<p class="note">The link with the person must be visual, on the chest and on the back.</p>
+<p class="note">The robot itself must recognise the corner and give a signal at the end of phase 1.</p>
+<p class="note">Using neural structures earns extra credit.</p>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 6.</b> These are the exam rules, taken from the professor's rubric. Serious faults cost half a point: colliding without an avoidance manoeuvre, losing the link with the person or getting lost in phase 2. Everything that follows in the presentation answers one of these requirements.</p><div class="slide" id="requirements"><section id="requirements">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Inception · Traceability</p>
+<h2>Requirement → design decision → test</h2>
+</div>
+<table class="fade-in" style="font-size:26px">
+<tr><th style="width:24%">Requirement</th><th style="width:46%">Design decision</th><th style="width:30%">How it is verified</th></tr>
+<tr><td>Follow the person</td><td>AprilTag on the back seen by the D415; Kalman filter on the laptop</td><td>30 tracking tests</td></tr>
+<tr><td>Recognise the corner</td><td>Corner tag with its own identifier and approach by navigation</td><td>33 state machine tests</td></tr>
+<tr><td>Guide with the person behind</td><td>The rear C270 camera confirms the chest tag; otherwise it waits</td><td>Integration tests and real robot</td></tr>
+<tr><td>At most 1.50 m</td><td>Speed depends on the distance; waiting state if the person falls behind</td><td>Simulation: 30 of 30, maximum 1.41 m</td></tr>
+<tr><td>Avoid obstacles</td><td>Laser grid, dynamic blocking and planned path</td><td>42 navigation tests</td></tr>
+<tr><td>Safety</td><td>Arbiter: no command for 300 ms, the robot stops</td><td>12 arbiter tests</td></tr>
+</table>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 7.</b> This table is the traceability the process asks for: from each requirement to a design decision and from there to a test. The 42 navigation tests add up social navigation, the planner and the scenarios with several obstacles. The maximum of 1.41 metres comes from the 30 simulated runs of the conventional controller.</p><div class="slide" id="hardware"><section id="hardware" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Analysis and design</p>
+<h2>Robot structure</h2>
+</div>
+<div class="row" style="gap:28px">
+<div class="card rise" style="--i:0; flex:1.25; gap:18px">
+<p class="chip">Perception</p>
+<div class="col" style="gap:4px"><p class="name">Intel RealSense D415</p><p class="desc">At the front, 9.8 cm above the floor: image and depth</p></div>
+<div class="col" style="gap:4px"><p class="name">Logitech C270</p><p class="desc">At the back: confirms the person follows the robot in phase 2</p></div>
+<div class="col" style="gap:4px"><p class="name">LD19 laser</p><p class="desc">360°, 16 cm above the floor, 10 scans per second</p></div>
+<div class="col" style="gap:4px"><p class="name">BNO055 inertial measurement unit</p><p class="desc">Robot heading</p></div>
+</div>
+<div class="card rise" style="--i:1; flex:1; gap:18px">
+<p class="chip">Computing</p>
+<div class="col" style="gap:4px"><p class="name">Raspberry Pi 4</p><p class="desc">Robot Operating System (ROS 2), robot core and camera reading</p></div>
+<div class="col" style="gap:4px"><p class="name">Laptop</p><p class="desc">Tag detection, the person's Kalman filter and voice, over Wi-Fi</p></div>
+</div>
+<div class="card rise" style="--i:2; flex:1; gap:18px">
+<p class="chip">Motion and power</p>
+<div class="col" style="gap:4px"><p class="name">2 Dynamixel XM430 motors</p><p class="desc">Differential drive on a round base with caster wheels</p></div>
+<div class="col" style="gap:4px"><p class="name">INA226 monitor</p><p class="desc">Battery current and voltage</p></div>
+<div class="col" style="gap:4px"><p class="name">Laser brake</p><p class="desc">Stops the robot before any command</p></div>
+</div>
+</div>
+<p class="code">Camera and laser mounting: software/src/bringup/config/social_nav.yaml · parts list: hardware/bill_of_materials.md</p>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 8.</b> The depth camera sits low to see the stacks of boards the laser cannot reach. The rear camera exists because of an exam rule: in phase 2 the robot must check all the time that the person is following it. The heavy vision work runs on the laptop and the Raspberry Pi keeps what must not fail: the core, safety and the motors.</p><div class="slide" id="software"><section id="software">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Deployment view</p>
+<h2>Two computers, one contract</h2>
+</div>
+<!-- A 40,120,420,230  B 580,120,480,320  C 40,380,420,210  D 1240,120,384,320 -->
+<div class="fade-in" style="position:relative; width:1664px; height:600px">
+<div class="zone" style="left:0; top:0; width:1100px; height:600px"></div>
+<div class="zone" style="left:1200px; top:0; width:464px; height:600px"></div>
+<p class="zone-label" style="left:24px; top:16px; width:400px">Raspberry Pi 4</p>
+<p class="zone-label" style="left:1224px; top:16px; width:420px">Laptop</p>
+<div class="box" style="left:40px; top:120px; width:420px; height:230px"><p class="name">Camera reader · C++</p><p class="desc">Reads the D415 and the C270: depth to the core, images to the laptop</p><p class="code">cam_streamer/main.cpp</p></div>
+<div class="box accent" style="left:580px; top:120px; width:480px; height:320px"><p class="name">Robot core · Python</p><p class="desc">Global state, state machine, two-layer arbiter and navigation</p><p class="code">robot_core/app.py<br>robot_core/core/engine.py</p></div>
+<div class="box" style="left:40px; top:380px; width:420px; height:210px"><p class="name">Base robot ROS 2</p><p class="desc">Motors, extended Kalman filter and laser brake</p><p class="code">wallens repo · ros/</p></div>
+<div class="box" style="left:1240px; top:120px; width:384px; height:320px"><p class="name">Tracking · Python</p><p class="desc">AprilTags, the person's Kalman filter and voice</p><p class="code">pc/follow.py</p></div>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M460 235 L580 235" fill="none" stroke="currentColor" stroke-width="3"/><path d="M580 235 L567 242 L567 228 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M820 440 L820 485 L460 485" fill="none" stroke="currentColor" stroke-width="3"/><path d="M460 485 L473 478 L473 492 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M250 120 L250 72" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M250 72 L1432 72" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1432 72 L1432 120" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1432 120 L1425 107 L1439 107 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1060 210 L1240 210" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1240 210 L1227 217 L1227 203 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1240 350 L1060 350" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1060 350 L1073 343 L1073 357 Z" fill="currentColor"/></svg>
+<p class="line-label" style="left:620px; top:80px; width:520px">compressed images over Wi-Fi</p>
+<p class="line-label" style="left:1076px; top:166px; width:156px">state</p>
+<p class="line-label" style="left:1076px; top:362px; width:156px">commands and events</p>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 9.</b> This is the deployment view. Tracking runs on the laptop: it detects the tags and estimates where the person is. Navigation runs on the Raspberry Pi, inside the robot core. The contract between the two parts is written in docs/architecture_v2.md, so each one can be worked on without depending on the inside of the other. They talk over a network connection: the core sends the state 20 times per second and the laptop sends commands and events. The base robot, with its motors, the extended Kalman filter and the laser brake, is the one we already had from the second term.</p><div class="slide" id="ros_graph"><section id="ros_graph">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · ROS 2</p>
+<h2>ROS 2 node and topic graph</h2>
+</div>
+<div class="row" style="gap:48px; align-items:flex-start">
+<img class="fade-in" src="media/ros_graph.png" alt="Live ROS 2 graph of the robot: LD19 publishes scan to freno_lidar and robot_core; robot_core publishes cmd_vel to freno_lidar, which publishes cmd_vel_safe to wallens_driver; wallens_driver publishes odom and wallens_imu publishes bno055/imu to ekf_filter_node, which publishes odometry/filtered to robot_core; wallens_power publishes battery_state and battery_critical to wallens_driver" style="width:572px; height:620px; object-fit:contain; background:#FFFFFF; border-radius:12px; border:1px solid #DCD4C4">
+<div class="col" style="flex:1; gap:22px">
+<table class="fade-in" style="--i:1; font-size:24px">
+<tr><th style="width:30%">Topic</th><th style="width:32%">Publisher → subscriber</th><th style="width:38%">What for</th></tr>
+<tr><td>/scan</td><td>LD19 → brake, robot_core</td><td>Laser scan, 10 per second</td></tr>
+<tr><td>/cmd_vel</td><td>robot_core → freno_lidar</td><td>Command coming out of the arbiter</td></tr>
+<tr><td>/cmd_vel_safe</td><td>freno_lidar → driver</td><td>The same command, braked if something is close</td></tr>
+<tr><td>/odom · /bno055/imu</td><td>driver, inertial unit → filter</td><td>Wheels and gyroscope</td></tr>
+<tr><td>/odometry/filtered</td><td>Kalman filter → robot_core</td><td>Robot pose in the fixed frame</td></tr>
+<tr><td>/battery_state</td><td>wallens_power → driver</td><td>Battery voltage and current</td></tr>
+</table>
+<div class="explain rise" style="--i:2"><p class="q">How to read it</p><p class="r">Ovals: nodes (programs). Rectangles: topics (message channels). Arrows go from the publisher to the subscriber.</p></div>
+<p class="code">Taken from the live robot on 1 Dec with the ROS 2 graph API and drawn with Graphviz, like rqt_graph</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 10.</b> This is the robot's ROS 2 graph, taken live with the robot switched on. What matters is the safety chain: the core never talks directly to the motors. It publishes /cmd_vel, the laser brake checks it against the scan and forwards it as /cmd_vel_safe, and only that reaches the driver. The pose the core uses comes from the extended Kalman filter, which fuses wheel odometry with the inertial unit. The cameras do not go through ROS: the C++ camera reader hands them to the core directly, to save Raspberry Pi processor time.</p><div class="slide" id="tracking"><section id="tracking" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Person tracking</p>
+<h2>How the robot follows the person</h2>
+</div>
+<div class="row" style="gap:56px; align-items:flex-start">
+<div class="col" style="width:960px; gap:14px">
+<div class="step rise" style="--i:0"><p class="n">1</p><div class="col" style="gap:4px; flex:1"><p class="t">Detect the tag</p><p class="d">One AprilTag on each leg, seen by the D415.</p><p class="code">pc/detection.py</p></div></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><div class="col" style="gap:4px; flex:1"><p class="t">Estimate position and velocity</p><p class="d">Kalman filter in the fixed odometry frame.</p><p class="code">pc/estimation.py</p></div></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><div class="col" style="gap:4px; flex:1"><p class="t">Control the speed</p><p class="formula">v = 0.6 · (d − 0.9 m) + 0.8 · v_person      ω = 1.4 · heading</p><p class="d">At most 0.19 m/s and 1 rad/s, with smooth ramps.</p><p class="code">pc/tracking.py · pc/tracking.yaml</p></div></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><div class="col" style="gap:4px; flex:1"><p class="t">If it loses the person</p><p class="d">0.4 s without a tag → Lost; turns towards where the person left.</p><p class="code">pc/tracking.py</p></div></div>
+</div>
+<div class="col" style="flex:1; gap:24px">
+<div class="explain rise" style="--i:1"><p class="q">What is an AprilTag?</p><p class="r">A black and white square, like a simple QR code. From a single image the camera gets its number, its distance and its angle.</p></div>
+<div class="explain rise" style="--i:2"><p class="q">What is the Kalman filter?</p><p class="r">It blends what the motion predicts with what the camera measures. If the tag is hidden for a moment, it keeps estimating where the person is going.</p></div>
+<div class="explain rise" style="--i:3"><p class="q">Why 0.9 m?</p><p class="r">It leaves a margin to the 1.50 m limit: at 1.2 m it warns “slower” and at 1.5 m it considers the person far.</p></div>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 11.</b> Tracking runs on the laptop. The speed formula has two terms: one corrects the distance towards 0.9 metres and the other anticipates with the speed at which the person moves away. The turn is proportional to the person's angle, with a small deadband so it does not weave. If it loses the tag, it first moves towards where the prediction says the person is, and then turns to search on the side where the person left.</p><div class="slide" id="states"><section id="states" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Behaviour view</p>
+<h2>State machine: one behaviour at a time</h2>
+</div>
+<!-- row: 0/284/568/852/1136/1420, top 40, 240x170 · below: Lost 0,340,240x170  Blocked 520,340,480x170  Wait 1136,340,240x170 -->
+<div class="fade-in" style="position:relative; width:1664px; height:520px">
+<p class="zone-label" style="left:0; top:0; width:800px">Phase 1 · follow</p>
+<p class="zone-label" style="left:852px; top:0; width:800px">Phase 2 · guide</p>
+<div class="box" style="left:0; top:40px; width:240px; height:170px"><p class="name">Follow</p><p class="desc">FOLLOW</p><p class="desc">tracking</p></div>
+<div class="box accent" style="left:284px; top:40px; width:240px; height:170px"><p class="name">Approach</p><p class="desc">APPROACH</p><p class="desc">navigation</p></div>
+<div class="box" style="left:568px; top:40px; width:240px; height:170px"><p class="name">Signal</p><p class="desc">SIGNAL</p><p class="desc">voice only</p></div>
+<div class="box accent" style="left:852px; top:40px; width:240px; height:170px"><p class="name">Turn around</p><p class="desc">TURN_AROUND</p><p class="desc">navigation</p></div>
+<div class="box accent" style="left:1136px; top:40px; width:240px; height:170px"><p class="name">Guide</p><p class="desc">GUIDE</p><p class="desc">navigation</p></div>
+<div class="box" style="left:1420px; top:40px; width:240px; height:170px"><p class="name">Done</p><p class="desc">DONE</p><p class="desc">still</p></div>
+<div class="box" style="left:0; top:340px; width:240px; height:170px"><p class="name">Lost</p><p class="desc">LOST</p><p class="desc">tracking</p></div>
+<div class="box accent" style="left:520px; top:340px; width:480px; height:170px"><p class="name">Dynamic blocking</p><p class="desc">Something moves in front: stops, says “Permiso” (excuse me) and goes on after 1 s clear</p></div>
+<div class="box accent" style="left:1136px; top:340px; width:240px; height:170px"><p class="name">Wait</p><p class="desc">WAIT_PERSON</p><p class="desc">navigation</p></div>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M240 125 L284 125" fill="none" stroke="currentColor" stroke-width="3"/><path d="M284 125 L271 132 L271 118 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M524 125 L568 125" fill="none" stroke="currentColor" stroke-width="3"/><path d="M568 125 L555 132 L555 118 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M808 125 L852 125" fill="none" stroke="currentColor" stroke-width="3"/><path d="M852 125 L839 132 L839 118 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1092 125 L1136 125" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1136 125 L1123 132 L1123 118 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1376 125 L1420 125" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1420 125 L1407 132 L1407 118 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M120 210 L120 340" fill="none" stroke="currentColor" stroke-width="3"/><path d="M120 340 L113 327 L127 327 Z" fill="currentColor"/><path d="M120 210 L127 223 L113 223 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1256 210 L1256 340" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1256 340 L1249 327 L1263 327 Z" fill="currentColor"/><path d="M1256 210 L1263 223 L1249 223 Z" fill="currentColor"/></svg>
+</div>
+<div class="row rise" style="--i:3; gap:32px; align-items:center">
+<div class="explain" style="flex:1"><p class="q">In simple words</p><p class="r">It is always in exactly one state; events move it to the next one according to a table.</p></div>
+<p class="code" style="width:360px">robot_core/core/fsm.py<br>robot_core/core/events.py</p>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 12.</b> On the real robot it went through Follow, Approach, Signal, Turn around, Guide and Done in 147 seconds, with 8 dynamic blockings resolved. The third line of each box says who drives the motors in that state; the boxes with a coloured border are the ones navigation handles. Processes never set the state: they emit events and the state machine decides with its rule table. If navigation and tracking events arrive in the same cycle, navigation wins. Dynamic blocking can fire from any state with motion.</p><div class="slide" id="arbiter"><section id="arbiter">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Safety</p>
+<h2>The arbiter: who reaches the motors</h2>
+</div>
+<div class="row rise" style="--i:0; gap:0; align-items:center">
+<div class="card" style="width:220px"><p class="name">Tracking</p><p class="desc">proposes (v, ω)</p></div>
+<svg width="48" height="24" viewBox="0 0 48 24" class="xc" style="flex:none"><line x1="2" y1="12" x2="38" y2="12" stroke="currentColor" stroke-width="3"/><path d="M36 5 L47 12 L36 19 Z" fill="currentColor"/></svg>
+<div class="card" style="width:220px"><p class="name">Navigation</p><p class="desc">mode, max v and (v, ω)</p></div>
+<svg width="48" height="24" viewBox="0 0 48 24" class="xc" style="flex:none"><line x1="2" y1="12" x2="38" y2="12" stroke="currentColor" stroke-width="3"/><path d="M36 5 L47 12 L36 19 Z" fill="currentColor"/></svg>
+<div class="card active" style="width:220px"><p class="name">1. Mission</p><p class="desc">the state picks who is in charge</p></div>
+<svg width="48" height="24" viewBox="0 0 48 24" class="xc" style="flex:none"><line x1="2" y1="12" x2="38" y2="12" stroke="currentColor" stroke-width="3"/><path d="M36 5 L47 12 L36 19 Z" fill="currentColor"/></svg>
+<div class="card active" style="width:220px"><p class="name">2. Safety</p><p class="desc">applies the mode</p></div>
+<svg width="48" height="24" viewBox="0 0 48 24" class="xc" style="flex:none"><line x1="2" y1="12" x2="38" y2="12" stroke="currentColor" stroke-width="3"/><path d="M36 5 L47 12 L36 19 Z" fill="currentColor"/></svg>
+<div class="card" style="flex:1"><p class="name">Laser brake</p><p class="desc">→ motors</p></div>
+</div>
+<div class="row" style="gap:48px; align-items:flex-start">
+<div class="col" style="width:820px; gap:16px">
+<table class="fade-in" style="font-size:24px">
+<tr><th style="width:26%">Mode</th><th style="width:74%">What it does with the command</th></tr>
+<tr><td>PASS</td><td>Lets through the command of whoever has authority</td></tr>
+<tr><td>LIMIT</td><td>v = min(v, v max): slows down without changing heading</td></tr>
+<tr><td>STOP</td><td>(0, 0): the robot stops</td></tr>
+<tr><td>OVERRIDE</td><td>Uses the navigation command, for example to dodge</td></tr>
+</table>
+<p class="code">robot_core/core/arbiter.py · robot_core/core/engine.py</p>
+</div>
+<div class="col" style="flex:1; gap:18px">
+<ul class="list rise" style="--i:2; font-size:26px">
+<li>If a source is silent for <b>300 ms</b>, its command becomes (0, 0)</li>
+<li>No Wi-Fi for <b>2 s</b>: says “Sin conexión” (no connection) and freezes the state</li>
+<li>Odometry older than <b>500 ms</b>: the robot stops</li>
+</ul>
+<div class="explain rise" style="--i:3"><p class="q">In simple words</p><p class="r">Like a traffic light: even if tracking wants to move forward, if navigation sees a danger, navigation is in charge.</p></div>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 13.</b> The arbiter has two layers. The mission layer looks at the current state and decides which source has authority: in Follow tracking is in charge, in Guide navigation is. The safety layer is always active and applies the mode navigation asks for in the same cycle. Underneath everything is the base robot's laser brake, which stops the robot even if our software failed.</p><div class="slide" id="nav_sensors"><section id="nav_sensors" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Navigation 1 of 4</p>
+<h2>What do we navigate with?</h2>
+</div>
+<div class="row" style="gap:56px; align-items:flex-start">
+<div class="col" style="width:900px; gap:20px">
+<div class="step rise" style="--i:0"><p class="n">1</p><div class="col" style="gap:4px; flex:1"><p class="t">LD19 laser: the main source</p><p class="d">360°, 10 scans per second, 16 cm above the floor. Fills the obstacle grid.</p><p class="code">robot_core/ros_adapter.py → core/social_navigation.py</p></div></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><div class="col" style="gap:4px; flex:1"><p class="t">Filtered odometry: where the robot is</p><p class="d">Wheels and inertial unit fused by an extended Kalman filter, at 20 Hz or more.</p><p class="code">odometry/filtered topic of the base robot</p></div></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><div class="col" style="gap:4px; flex:1"><p class="t">The estimated person</p><p class="d">Arrives from the laptop every cycle: the obstacle corridor points towards them.</p><p class="code">robot_core/core/state.py</p></div></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><div class="col" style="gap:4px; flex:1"><p class="t">D415 depth: not yet</p><p class="d">Reaches the Pi at 6 frames per second and is already recorded, but does not feed the grid yet.</p><p class="code">robot_core/cameras.py · robot_core/cloud_recorder.py</p></div></div>
+</div>
+<div class="col" style="flex:1; gap:22px">
+<div class="explain rise" style="--i:1"><p class="q">What is odometry?</p><p class="r">Counting how much each wheel turned to know how far the robot moved and turned. The inertial unit corrects the heading when the wheels slip.</p></div>
+<div class="explain rise" style="--i:2"><p class="q">And what is below the laser?</p><p class="r">The laser does not see it. On the way out the robot drives where the person walked, and on the way back it repeats the outbound route, which was already clear.</p></div>
+<div class="explain rise" style="--i:3"><p class="q">What is the fixed frame?</p><p class="r">A coordinate system attached to the floor, with its origin where the robot started. The whole map is stored in it.</p></div>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 14.</b> This answers what we navigate with: the laser and odometry. The laser gives the shape of what is around; odometry says where the robot is so each laser point goes in the right place on the map. The estimated person is used to point the obstacle corridor towards them. We are honest about the depth camera: it reaches the Raspberry Pi and we already record it for the video, but feeding it into the grid is the next step. That is why low stacks are avoided by following the person's path and repeating the outbound route.</p><div class="slide" id="nav_grid"><section id="nav_grid">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Navigation 2 of 4</p>
+<h2>The grid: what stands still and what moves</h2>
+</div>
+<div class="row" style="gap:48px; align-items:flex-start">
+<div class="col" style="width:900px; gap:20px">
+<table class="fade-in" style="font-size:24px">
+<tr><th style="width:22%">Cell</th><th style="width:50%">Rule</th><th style="width:28%">What the robot does</th></tr>
+<tr><td>Static</td><td>Occupied for 1 s in a row, outside the corridor</td><td>Avoids it</td></tr>
+<tr><td>Dynamic</td><td>Occupied and seen free less than 1 s ago, or a person blob moving faster than 0.3 m/s</td><td>Stops and says “excuse me”</td></tr>
+<tr><td>Memory</td><td>A static cell cleared by a grazing ray stays static for 30 s</td><td>No false “excuse me”</td></tr>
+</table>
+<div class="formula rise" style="--i:1">Corridor: 0.6 m ahead × (footprint + 8 cm per side)<br>≥ 2 dynamic cells → Dynamic blocking (“Permiso”)<br>clear 0.5 s → go on · blocked 8 s → they become static</div>
+<p class="code">robot_core/core/social_navigation.py · 10 cm cell, 4 × 4 m window</p>
+</div>
+<div class="col" style="flex:1; gap:16px">
+<div class="fade-in" style="--i:1; position:relative; width:700px; height:360px">
+<svg aria-label="Occupancy grid seen from above: the robot, its 0.6 m corridor, static cells in grey, dynamic cells in orange and a laser ray that clears the cells it crosses" style="position:absolute; left:0; top:0" width="700" height="360" viewBox="0 0 700 360"><rect x="0" y="0" width="700" height="360" rx="14" fill="#FBFAF6" stroke="#DCD4C4" stroke-width="2"/><rect x="130" y="200" width="40" height="40" fill="#DCEFF4"/><rect x="170" y="200" width="40" height="40" fill="#DCEFF4"/><rect x="210" y="200" width="40" height="40" fill="#DCEFF4"/><rect x="250" y="200" width="40" height="40" fill="#DCEFF4"/><rect x="290" y="200" width="40" height="40" fill="#DCEFF4"/><rect x="330" y="200" width="40" height="40" fill="#DCEFF4"/><rect x="170" y="160" width="40" height="40" fill="#DCEFF4"/><rect x="210" y="160" width="40" height="40" fill="#DCEFF4"/><rect x="250" y="160" width="40" height="40" fill="#DCEFF4"/><rect x="290" y="160" width="40" height="40" fill="#DCEFF4"/><rect x="330" y="160" width="40" height="40" fill="#DCEFF4"/><rect x="490" y="80" width="40" height="40" fill="#8A93A0"/><rect x="530" y="80" width="40" height="40" fill="#8A93A0"/><rect x="570" y="80" width="40" height="40" fill="#8A93A0"/><rect x="490" y="120" width="40" height="40" fill="#8A93A0"/><rect x="530" y="120" width="40" height="40" fill="#8A93A0"/><rect x="570" y="120" width="40" height="40" fill="#8A93A0"/><rect x="90" y="280" width="40" height="40" fill="#8A93A0"/><rect x="130" y="280" width="40" height="40" fill="#8A93A0"/><rect x="90" y="320" width="40" height="40" fill="#8A93A0"/><rect x="130" y="320" width="40" height="40" fill="#8A93A0"/><rect x="610" y="280" width="40" height="40" fill="#8A93A0"/><rect x="650" y="280" width="40" height="40" fill="#8A93A0"/><rect x="650" y="320" width="40" height="40" fill="#8A93A0"/><rect x="370" y="160" width="40" height="40" fill="#F28C28"/><rect x="410" y="160" width="40" height="40" fill="#F28C28"/><rect x="370" y="200" width="40" height="40" fill="#F28C28"/><rect x="410" y="200" width="40" height="40" fill="#F28C28"/><line x1="10" y1="0" x2="10" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="50" y1="0" x2="50" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="90" y1="0" x2="90" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="130" y1="0" x2="130" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="170" y1="0" x2="170" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="210" y1="0" x2="210" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="250" y1="0" x2="250" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="290" y1="0" x2="290" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="330" y1="0" x2="330" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="370" y1="0" x2="370" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="410" y1="0" x2="410" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="450" y1="0" x2="450" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="490" y1="0" x2="490" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="530" y1="0" x2="530" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="570" y1="0" x2="570" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="610" y1="0" x2="610" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="650" y1="0" x2="650" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="690" y1="0" x2="690" y2="360" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="40" x2="700" y2="40" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="80" x2="700" y2="80" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="120" x2="700" y2="120" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="160" x2="700" y2="160" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="200" x2="700" y2="200" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="240" x2="700" y2="240" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="280" x2="700" y2="280" stroke="#E2DACB" stroke-width="1"/><line x1="0" y1="320" x2="700" y2="320" stroke="#E2DACB" stroke-width="1"/><rect x="190" y="152" width="240" height="96" fill="none" stroke="#126A82" stroke-width="4" stroke-dasharray="12 8"/><line x1="150" y1="200" x2="372" y2="200" stroke="#126A82" stroke-width="3"/><circle cx="150" cy="200" r="42" fill="#14202F"/><line x1="150" y1="200" x2="200" y2="200" stroke="#3FC1E0" stroke-width="6" stroke-linecap="round"/></svg>
+</div>
+<p class="label">Grey: static · orange: dynamic · light blue: what the ray saw free</p>
+<div class="explain rise" style="--i:2"><p class="q">What is an occupancy grid?</p><p class="r">The floor split into 10 cm squares. Each laser ray marks occupied where it hits and free what it crosses.</p></div>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 15.</b> The grid is what we built for navigation. Each cell stores when it was occupied and when it was last seen free. If something appears where a moment ago there was free space, it is dynamic: a person or a bag that moved, and the robot stops and says "Permiso" (excuse me). If it has been still for one second outside the corridor, it is static and is avoided. The 30-second memory was a fix from the real trial: rays grazing a box erased it, and when the robot saw it again it looked new.</p><div class="slide" id="nav_vfh"><section id="nav_vfh" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Navigation 3 of 4</p>
+<h2>Way out: vector field histogram</h2>
+</div>
+<div class="row" style="gap:56px; align-items:flex-start">
+<div class="col" style="width:900px; gap:14px">
+<div class="step rise" style="--i:0"><p class="n">1</p><div class="col" style="gap:2px; flex:1"><p class="t">Inflate</p><p class="d">Each static cell grows by the robot radius plus 10 cm.</p></div></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><div class="col" style="gap:2px; flex:1"><p class="t">Histogram</p><p class="d">72 sectors of 5° around the robot: occupied or free.</p></div></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><div class="col" style="gap:2px; flex:1"><p class="t">Hysteresis</p><p class="d">A sector blocks when close and is released further away: no dithering.</p></div></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><div class="col" style="gap:2px; flex:1"><p class="t">Choose</p><p class="d">The free valley that best combines goal, current heading and previous choice.</p></div></div>
+<div class="step rise" style="--i:4"><p class="n">5</p><div class="col" style="gap:2px; flex:1"><p class="t">Move slowly</p><p class="d">At most 0.12 m/s, and never closer than 0.6 m to the person.</p></div></div>
+<div class="explain rise" style="--i:5"><p class="q">In simple words</p><p class="r">The robot looks around in 72 slices, like a pizza, and picks the free slice closest to where it wants to go.</p></div>
+<p class="code">robot_core/core/vfh.py · robot_core/core/social_navigation.py</p>
+</div>
+<div class="col fade-in" style="--i:2; flex:1; gap:12px">
+<img src="media/polar.svg" alt="Polar histogram of 72 sectors around the robot: blocked sectors in orange, free in blue, the dashed goal ahead and the chosen direction in cyan" style="width:640px; height:560px; object-fit:contain">
+<p class="label">Orange: blocked · dashed: the person · cyan: chosen direction</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 16.</b> On the way out, if there are fixed boxes in the corridor towards the person, navigation takes control with the override mode and dodges with the vector field histogram. Each obstacle is inflated by the robot size, so a free sector means the whole robot fits. Hysteresis stops the robot hesitating between two gaps. In the drawing the person is right behind an obstacle, so the robot picks the free gap closest to them. When the corridor has been clear for half a second, tracking takes over again.</p><div class="slide" id="nav_plan"><section id="nav_plan">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Navigation 4 of 4</p>
+<h2>Way back: A-star planned path</h2>
+</div>
+<div class="row" style="gap:48px; align-items:flex-start">
+<div class="col" style="width:860px; gap:20px">
+<p class="formula rise" style="--i:0">cost = length × (1 + 1·unknown<br>        + 2·distance to the outbound route<br>        + 4·closeness to obstacles)<br>forbidden within 0.22 m of an obstacle</p>
+<ul class="list rise" style="--i:1; font-size:26px">
+<li>Map of the whole diagonal: +1 per scan in which a cell is static, −1 if a ray sees it free</li>
+<li>Replans every 0.5 s and chases a point 0.5 m along the path</li>
+<li>Turns at most 0.35 rad/s; turns in place only if the heading error exceeds 1.4 rad</li>
+<li>Takes 50 to 120 ms on the Pi: runs in a separate thread</li>
+<li>No path: 0.35 m escape zone and fallback along the outbound route</li>
+</ul>
+<p class="code">robot_core/core/planner.py · robot_core/core/manoeuvre.py</p>
+</div>
+<div class="col fade-in" style="--i:2; flex:1; gap:14px">
+<img src="media/way_back_guiding.gif" alt="The robot's real way back: the 3D point cloud seen from behind and the rear camera showing the person" style="width:756px; height:425px; object-fit:contain; border-radius:18px; background:#0D1524">
+<div class="explain"><p class="q">What is A-star?</p><p class="r">It searches for the cheapest path on the grid and tries first the cells closest to the goal in a straight line.</p></div>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 17.</b> In the first real test of phase 2, the robot turned in place to follow the outbound route and the person left the rear camera frame: 44 of 111 seconds spent turning. Now the way back uses a map of the whole diagonal and plans a path. The cost prefers what has already been seen, what is close to the outbound route and wide gaps. The path is followed in a curve, and the robot only turns in place if the path is behind it. On the right is the real way back, sped up.</p><div class="slide" id="neural"><section id="neural" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Neural structures</p>
+<h2>Neural navigation architecture</h2>
+</div>
+<!-- modules 0,{40,164,288,412},760x100 (centres 90,214,338,462) · bus x 840 · selection 920,70,460x170 · heading 920,300,460x170 · output 1460,210,204x120 -->
+<div class="fade-in" style="--i:1; position:relative; width:1664px; height:520px">
+<p class="zone-label" style="left:0; top:0; width:700px">Neural modules</p>
+<p class="zone-label" style="left:920px; top:24px; width:460px">Decision</p>
+<p class="zone-label" style="left:1460px; top:164px; width:204px">Output</p>
+<div class="box" style="left:0; top:40px; width:760px; height:100px"><p class="name">Dynamic neural field</p><p class="desc">Remembers where the person is and selects them</p></div>
+<div class="box" style="left:0; top:164px; width:760px; height:100px"><p class="name">Leaky integrators</p><p class="desc">Front and rear link; tolerates dropped frames</p></div>
+<div class="box" style="left:0; top:288px; width:760px; height:100px"><p class="name">Reichardt detectors + habituation</p><p class="desc">Notice what moves and give way</p></div>
+<div class="box" style="left:0; top:412px; width:760px; height:100px"><p class="name">Corner neurons</p><p class="desc">Recognise the far corner and the start corner</p></div>
+<div class="box accent" style="left:920px; top:70px; width:460px; height:170px"><p class="name">Behaviour selection</p><p class="desc">Competing units and a bistable phase neuron</p></div>
+<div class="box accent" style="left:920px; top:300px; width:460px; height:170px"><p class="name">Attractor dynamics</p><p class="desc">The goal attracts, obstacles repel; speed neuron</p></div>
+<div class="box" style="left:1460px; top:210px; width:204px; height:120px"><p class="name">v, ω, signal</p><p class="desc">to the motors</p></div>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M760 90 L840 90" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M760 214 L840 214" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M760 338 L840 338" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M760 462 L840 462" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M840 90 L840 462" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M840 155 L920 155" fill="none" stroke="currentColor" stroke-width="3"/><path d="M920 155 L907 162 L907 148 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M840 385 L920 385" fill="none" stroke="currentColor" stroke-width="3"/><path d="M920 385 L907 392 L907 378 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1150 240 L1150 300" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1150 300 L1143 287 L1157 287 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1380 155 L1562 155 L1562 210" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1562 210 L1555 197 L1569 197 Z" fill="currentColor"/></svg>
+<svg class="xc" style="position:absolute; left:0; top:0; overflow:visible" width="1" height="1"><path d="M1380 385 L1562 385 L1562 330" fill="none" stroke="currentColor" stroke-width="3"/><path d="M1562 330 L1569 343 L1555 343 Z" fill="currentColor"/></svg>
+</div>
+<p class="code">neural/models/ · neural_field.py · leaky_integrator.py · motion_detector.py · corner_detector.py · behaviour_selector.py · attractor_dynamics.py → all joined in social_nav_net.py</p>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 18.</b> The whole control of both phases can be expressed with hand-written neural structures, without machine learning libraries, only NumPy. Amari's dynamic neural field stores the person's direction: if someone crosses, the peak does not jump, and if the person is hidden for a moment, the field remembers them. Usher and McClelland's leaky integrators avoid declaring the link lost because of a single frame. The Reichardt detectors with a habituation neuron give way to whoever crosses, but not forever. Schöner and Bicho's attractor dynamics make the goal attract the heading and the obstacles repel it. Behaviour selection, inspired by the basal ganglia, keeps a single behaviour at a time and remembers the phase with a bistable neuron.</p><div class="slide" id="net_graph"><section id="net_graph" class="dark" style="gap:20px">
+<div class="heading" style="gap:8px">
+<p class="eyebrow">Rational Unified Process · Elaboration · The network we built</p>
+<h2>Graph of the behaviour selection network</h2>
+</div>
+<div class="fade-in" style="position:relative; width:1664px; height:690px">
+<img src="media/selection_graph.svg" alt="Graph of the selection network: six behaviour neurons in two phases with self-excitation and mutual inhibition, four inputs, a signal integrator and a bistable phase neuron" style="position:absolute; left:0; top:0; width:1664px; height:690px; object-fit:contain">
+<p style="position:absolute; left:578px; top:153px; width:124px; text-align:center; font-size:26px; font-weight:600; color:#EAF0F6">Follow</p>
+<p style="position:absolute; left:828px; top:153px; width:124px; text-align:center; font-size:26px; font-weight:600; color:#EAF0F6">Search</p>
+<p style="position:absolute; left:1078px; top:153px; width:124px; text-align:center; font-size:26px; font-weight:600; color:#EAF0F6">Signal</p>
+<p style="position:absolute; left:578px; top:493px; width:124px; text-align:center; font-size:26px; font-weight:600; color:#EAF0F6">Guide</p>
+<p style="position:absolute; left:828px; top:493px; width:124px; text-align:center; font-size:26px; font-weight:600; color:#EAF0F6">Wait</p>
+<p style="position:absolute; left:1078px; top:493px; width:124px; text-align:center; font-size:26px; font-weight:600; color:#EAF0F6">Done</p>
+<p style="position:absolute; left:0; top:100px; width:236px; text-align:right; font-size:24px; line-height:1.25; color:#EAF0F6">Front link<br><span style="color:#8FA3BC">D415</span></p>
+<p style="position:absolute; left:0; top:240px; width:236px; text-align:right; font-size:24px; line-height:1.25; color:#EAF0F6">Corner seen<br><span style="color:#8FA3BC">tag 6</span></p>
+<p style="position:absolute; left:0; top:410px; width:236px; text-align:right; font-size:24px; line-height:1.25; color:#EAF0F6">Person behind<br><span style="color:#8FA3BC">C270 and close</span></p>
+<p style="position:absolute; left:0; top:550px; width:236px; text-align:right; font-size:24px; line-height:1.25; color:#EAF0F6">At the start<br><span style="color:#8FA3BC">odometry</span></p>
+<p style="position:absolute; left:1400px; top:150px; width:80px; text-align:center; font-size:32px; color:#EAF0F6">∫</p>
+<p style="position:absolute; left:1490px; top:132px; width:174px; font-size:24px; line-height:1.25; color:#B8C6D6">Signal timer (3 s)</p>
+<p style="position:absolute; left:1400px; top:380px; width:80px; text-align:center; font-size:32px; font-weight:600; color:#EAF0F6">F</p>
+<p style="position:absolute; left:1320px; top:466px; width:330px; text-align:center; font-size:24px; line-height:1.25; color:#B8C6D6">Bistable phase neuron</p>
+<p class="zone-label" style="left:520px; top:10px; width:760px">Phase 1 · following behaviours</p>
+<p class="zone-label" style="left:520px; top:642px; width:760px">Phase 2 · guiding (all inhibit each other)</p>
+<p style="position:absolute; left:1416px; top:584px; width:240px; font-size:24px; color:#3FC1E0">excites</p>
+<p style="position:absolute; left:1416px; top:634px; width:240px; font-size:24px; color:#F28C28">inhibits</p>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 19.</b> This is the graph with the professor's convention: the short perpendicular bar excites and the dot inhibits. The six neurons in the centre are the behaviours; each one excites itself, with the small loop, and they all inhibit each other, so only one wins. For clarity we draw only the inhibitions between neighbours and the main diagonals. The inputs on the left excite the behaviour they ask for and inhibit the ones that contradict it: for example, seeing the corner excites Signal and inhibits Follow and Search. When Signal wins, it feeds a leaky integrator; after three seconds that integrator switches on the phase neuron, which keeps itself on by self-excitation, inhibits the phase 1 behaviours and enables the phase 2 ones. The code is in neural/models/behaviour_selector.py and competitive_network.py.</p><div class="slide" id="net_equations"><section id="net_equations">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · The network in equations</p>
+<h2>How the network decides</h2>
+</div>
+<div class="row" style="gap:28px; align-items:flex-start">
+<div class="col" style="width:900px; gap:24px">
+<div class="card rise" style="--i:0">
+<p class="name">Competing behaviours</p>
+<p class="formula">τ·u̇ᵢ = −uᵢ + Iᵢ + α·f(uᵢ) − β·Σ f(uⱼ)   (j ≠ i)<br>f(u) = max(u, 0)   τ = 0.15 s   α = 0.2   β = 1</p>
+<p class="desc">Each behaviour is fed by its input, reinforces itself and switches the others off: only one wins. To switch, the challenger needs 25 % more input.</p>
+<p class="code">neural/models/competitive_network.py</p>
+</div>
+<div class="card rise" style="--i:1">
+<p class="name">Bistable phase neuron</p>
+<p class="formula">τ·Ṗ = −P + H(w·P + I − θ)   w = 1   θ = 0.5</p>
+<p class="desc">When the signal lasts 3 s (a leaky integrator), it switches on and holds itself: it is the memory of which phase the robot is in.</p>
+<p class="code">neural/models/behaviour_selector.py · leaky_integrator.py</p>
+</div>
+</div>
+<div class="card rise" style="--i:2; flex:1">
+<p class="name">Input of each behaviour</p>
+<p class="formula">Follow = F1 · A · (1 − E)<br>Search = 0.9 · F1 · (1 − A) · (1 − E)<br>Signal = F1 · E<br>Guide  = F2 · D · (1 − I)<br>Wait   = 0.9 · F2 · (1 − D) · (1 − I)<br>Done   = F2 · I</p>
+<p class="desc">A: front link · E: corner · D: person behind · I: at the start · F1, F2: phase.</p>
+<div class="explain"><p class="q">In simple words</p><p class="r">Multiplying means “and”; (1 − x) means “not x”. That is why those connections are inhibitory in the graph.</p></div>
+<p class="code">neural/models/behaviour_selector.py</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 20.</b> The first equation is Usher and McClelland's competing accumulators: a leak term, the input, a small self-excitation and the inhibition from the others. With beta greater than one minus alpha only one survives. The inputs are products of conditions between zero and one; the 0.9 in Search and Wait makes the active behaviour win in a tie. The phase neuron is bistable: once on, its own self-excitation keeps it on even if the input disappears.</p><div class="slide" id="neural_results"><section id="neural_results">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Elaboration · Validation in simulation</p>
+<h2>Neural architecture: tested in MuJoCo</h2>
+</div>
+<div class="row" style="gap:56px; align-items:flex-start">
+<div class="col" style="width:760px; gap:28px">
+<table class="fade-in" style="font-size:26px">
+<tr><th style="width:50%">Variant (8 seeds)</th><th style="width:25%">Both phases</th><th style="width:25%">Link losses</th></tr>
+<tr><td>Full architecture</td><td>7 of 8</td><td>0</td></tr>
+<tr><td>Without field memory</td><td>2 of 8</td><td>44</td></tr>
+<tr><td>Without Reichardt detector</td><td>8 of 8</td><td>0</td></tr>
+</table>
+<p class="note rise" style="--i:1">The neural field memory is essential: without it the link is lost 44 times.</p>
+<p class="note rise" style="--i:2">6 of 7 per-module experiments pass; the Reichardt detector does not yet compensate for the robot's own motion.</p>
+<p class="note rise" style="--i:3">The real robot runs the conventional controller: bringing this architecture to the robot is the next step.</p>
+<p class="code">simulation/run_exam.py · neural/experiments/run_all.py</p>
+</div>
+<div class="col fade-in" style="--i:2; flex:1; gap:14px">
+<img src="media/exp_neural_field.png" alt="Dynamic neural field experiment: detection, memory and forgetting of the person's direction, an ignored distractor and tracking of a moving person" style="width:848px; height:261px; object-fit:contain; background:#FBFAF6; border-radius:12px; border:1px solid #DCD4C4">
+<p class="label">Dynamic neural field: detects, remembers and forgets the person's direction, and ignores another one appearing at 90°.</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 21.</b> One test per module before joining everything: each neuron has its experiment with pass criteria. In simulation the full architecture completes 7 of 8 runs; the serious faults all come from a single seed, where odometry drifts after brushing a stack. Removing the field memory does the most damage. We are honest about the status: the real robot runs the conventional controller shown before.</p><div class="slide" id="iterations"><section id="iterations">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Construction · Iterations</p>
+<h2>Iterations: failure → fix → test</h2>
+</div>
+<table class="fade-in" style="font-size:26px">
+<tr><th style="width:38%">Failure seen on the real robot</th><th style="width:36%">Fix</th><th style="width:26%">Test that guards it</th></tr>
+<tr><td>Fixed boxes gave false “excuse me”</td><td>Static cell memory in the grid</td><td>7 scenarios with several obstacles</td></tr>
+<tr><td>On the way back it turned in place 44 of 111 s and the person left the frame</td><td>Planned, curved path, with a maximum turn of 0.35 rad/s</td><td>7 planner tests</td></tr>
+<tr><td>With no path, the robot stood still with the person behind</td><td>0.35 m escape zone and a “NO PATH” log line</td><td>Regression test</td></tr>
+<tr><td>The university Wi-Fi freezes for 0.3 to 1.3 s</td><td>Own network from the Pi, on 5 GHz</td><td>Run with the hotspot on 1 Dec</td></tr>
+</table>
+<p class="note rise" style="--i:2">Each row came from a real recording: it was replayed on the laptop, fixed, and a test was left so it does not come back.</p>
+<p class="code">Recordings: software/pc/recordings/ · replay without the robot: pc/follow.py --replay FOLDER</p>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 22.</b> This is closest to the spirit of the process: short iterations, each ending with something verifiable. The second row is the most important: in the first real test of phase 2, of 111 seconds guiding, 44 were spent turning in place, and the rear camera lost the person. With the planned path it no longer turns in place unless the path is behind it. The last row: the rubric does not allow the university Wi-Fi, so the robot runs its own network from the Pi.</p><div class="slide" id="real_run"><section id="real_run" class="dark">
+<div class="heading">
+<p class="eyebrow">Rational Unified Process · Transition · Deployment</p>
+<h2>The full run on the real robot</h2>
+</div>
+<div class="row" style="gap:56px; align-items:flex-start">
+<img class="media fade-in" src="media/way_out_following.gif" alt="The robot following the person on the way out: 3D point cloud from behind, laser in red, the person as a green cylinder and the front camera with the tags on the legs" style="--i:0; width:1040px; height:585px; object-fit:contain; background:#0D1524">
+<div class="col" style="flex:1; gap:40px">
+<div class="col rise" style="--i:1; gap:6px"><p class="big-number">147 s</p><p class="label">from Follow to Done, both phases complete</p></div>
+<div class="col rise" style="--i:2; gap:6px"><p class="big-number">5.2 m</p><p class="label">travelled to the far corner, according to odometry</p></div>
+<div class="col rise" style="--i:3; gap:6px"><p class="big-number">1,637</p><p class="label">depth frames recorded on the Pi; it costs the control loop 10 µs per frame</p></div>
+<p class="code">robot_core/cloud_recorder.py<br>pc/cloud_video.py</p>
+</div>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 23.</b> This is the real run, sped up. The point cloud was recorded by the Raspberry Pi itself while the robot worked: in a separate thread that drops frames instead of slowing the control loop if the disk falls behind. At the end, on the laptop, the video is built with the accumulated cloud, the laser, the trajectory and the synchronised camera. The walking person leaves no trail because what the camera sees empty again is erased.</p><div class="slide" id="drone"><section id="drone" class="dark" data-transition="fade" style="padding:0">
+<video src="media/drone_360.mp4" poster="media/drone_360.gif" autoplay loop muted playsinline alt="Drone view orbiting 360 degrees around the full 3D map of the run: walls, boxes and the robot's outbound and return trajectory" style="position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:cover"></video>
+<div class="fade-in" style="--i:3; position:absolute; left:128px; top:744px; width:980px; box-sizing:border-box; padding:28px 36px; border-radius:18px; background:rgba(13, 21, 36, .8); display:flex; flex-direction:column; gap:10px">
+<p class="eyebrow">Rational Unified Process · Transition · 360 view</p>
+<p style="font-family:'Space Grotesk', Arial, sans-serif; font-size:44px; font-weight:600; line-height:1.15; color:#EAF0F6">The full map, seen like a drone</p>
+<p class="label">D415 cloud, laser and outbound and return trajectory, recorded by the robot</p>
+</div>
+
+</section>
+</div><p class="speaker-notes"><b>Slide 24.</b> This is the closing shot. Everything you see was measured by the robot during the real run: the room walls, the stacks of boxes it avoided and, in light blue, its outbound and return trajectory. The cloud colours show height: blue near the floor and red higher up. Leave a few seconds of silence so the full orbit can be seen.</p><script>function z(){document.documentElement.style.setProperty('--z',Math.min(1,(innerWidth-48)/1920))}z();addEventListener('resize',z)</script></body></html>

@@ -113,7 +113,7 @@ def main():
     lidar = lidar_to_cloud(*scan)
     report(cloud, lidar, intrinsics, mount)
     # In the simulation the true camera pose is known: how far is the one in the YAML?
-    true = mount_from_model(model, data, "d415_prof")
+    true = mount_from_model(model, data, "d415_depth")
     angle = np.arccos(np.clip((np.trace(true.rotation.T @ mount.rotation) - 1) / 2, -1, 1))
     print(f"camera pose, social_nav.yaml vs the simulated robot: "
           f"{100 * np.linalg.norm(true.position - mount.position):.1f} cm, {np.degrees(angle):.1f} deg")

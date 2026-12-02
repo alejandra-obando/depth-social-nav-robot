@@ -1,1 +1,1 @@
-"""Dominio del robot (estado global, FSM, árbitro, navegación). Solo biblioteca estándar: sin rclpy."""
+"""Robot domain (global state, FSM, arbiter, navigation). Standard library only: no rclpy."""

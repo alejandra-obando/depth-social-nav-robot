@@ -1,9 +1,9 @@
-// cam_streamer: dueno de las camaras. Sin ROS ni OpenCV.
-//  - D415 (librealsense2): color 640x480 YUYV 30 fps (plano Y) + profundidad 424x240 Z16 6 fps
-//  - C270 (V4L2 mmap): 640x480 YUYV 30 fps (plano Y)
-//  - Video (TCP, un cliente): HELLO + FRAME (JPEG gris), solo el ultimo cuadro.
-//  - Local (socket Unix): DEPTH hacia robot_core, CAM_SELECT desde robot_core.
-// Protocolo en protocol.h.
+// cam_streamer: owner of the cameras. No ROS, no OpenCV.
+//  - D415 (librealsense2): color 640x480 YUYV 30 fps (Y plane) + depth 424x240 Z16 6 fps
+//  - C270 (V4L2 mmap): 640x480 YUYV 30 fps (Y plane)
+//  - Video (TCP, one client): HELLO + FRAME (grey JPEG), only the latest frame.
+//  - Local (Unix socket): DEPTH to robot_core, CAM_SELECT from robot_core.
+// Protocol in protocol.h.
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -39,15 +39,15 @@ using namespace std::chrono_literals;
 static volatile sig_atomic_t g_stop = 0;
 static void on_signal(int) { g_stop = 1; }
 
-// ---------------------------------------------------------------- configuracion
+// ---------------------------------------------------------------- configuration
 struct Config {
   int port = 5600;
   std::string sock_path = "/tmp/cam_streamer.sock";
   int quality = 50;
-  bool half = false;  // decimar 2x2 -> 320x240
+  bool half = false;  // decimate 2x2 -> 320x240
   std::string c270_dev = "/dev/cam_rear";
-  std::string c270_intrinsics;  // YAML/JSON opcional con fx, fy, cx, cy
-  bool synthetic = false;       // camaras sinteticas (pruebas sin hardware)
+  std::string c270_intrinsics;  // optional YAML/JSON with fx, fy, cx, cy
+  bool synthetic = false;       // synthetic cameras (tests without hardware)
 };
 
 static void log(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -60,8 +60,8 @@ static void log(const char* fmt, ...) {
   va_end(ap);
 }
 
-// ---------------------------------------------------------------- ranura "ultimo cuadro"
-// N ranuras; put() reemplaza lo pendiente de esa ranura; take() entrega la mas antigua (por .t).
+// ---------------------------------------------------------------- "latest frame" slot
+// N slots; put() replaces what is pending in that slot; take() returns the oldest one (by .t).
 template <class T, size_t N>
 class Latest {
  public:
@@ -118,13 +118,13 @@ struct Intrinsics {
   int w = 0, h = 0;
 };
 
-// ---------------------------------------------------------------- estado compartido
+// ---------------------------------------------------------------- shared state
 struct Ctx {
   Config cfg;
   Latest<Encoded, 2> out;
   Latest<DepthMsg, 1> depth;
   std::atomic<bool> video_client{false}, local_client{false};
-  std::atomic<int> cam_mask{1};  // por defecto solo D415 a 25 fps
+  std::atomic<int> cam_mask{1};  // by default only the D415 at 25 fps
   std::atomic<int> fps[2] = {25, 25};
   std::mutex intr_m;
   Intrinsics intr[2];
@@ -133,8 +133,8 @@ struct Ctx {
 
 static uint64_t now_ns() { return V4l2Cam::now_ns(); }
 
-// ---------------------------------------------------------------- procesamiento de cuadros
-// Una instancia por camara, usada solo desde el hilo de captura de esa camara.
+// ---------------------------------------------------------------- frame processing
+// One instance per camera, used only from that camera's capture thread.
 class CamPipeline {
  public:
   CamPipeline(Ctx& c, uint8_t cam) : c_(c), cam_(cam), enc_(c.cfg.quality) {}
@@ -142,7 +142,7 @@ class CamPipeline {
   void on_gray(const uint8_t* y, int w, int h, uint64_t t_ns) {
     uint32_t id = counter_++;
     if (!c_.video_client.load() || !(c_.cam_mask.load() & (1 << cam_))) return;
-    // decimacion por acumulador sobre captura nominal de 30 fps
+    // decimation by accumulator over a nominal 30 fps capture
     acc_ += std::min(c_.fps[cam_].load(), 30) / 30.0;
     if (acc_ < 1.0) return;
     acc_ -= 1.0;
@@ -165,7 +165,7 @@ class CamPipeline {
     e.id = id;
     e.t = t_ns;
     if (!enc_.encode(y, w, h, e.jpeg)) {
-      log("fallo JPEG cam %d", cam_);
+      log("JPEG failed cam %d", cam_);
       return;
     }
     c_.out.put(cam_, std::move(e));
@@ -180,13 +180,13 @@ class CamPipeline {
   std::vector<uint8_t> small_;
 };
 
-// ---------------------------------------------------------------- hilos de captura
+// ---------------------------------------------------------------- capture threads
 static void sleep_interruptible(int ms) {
   for (int i = 0; i < ms / 50 && !g_stop; i++) std::this_thread::sleep_for(50ms);
 }
 
-// La C270 solo se abre, y por tanto solo consume, mientras CAM_SELECT la pida: el USB de la Pi
-// no sobra. La D415 sigue siempre encendida porque tambien da la profundidad.
+// The C270 is only opened, and so only draws power, while CAM_SELECT asks for it: the Pi's USB has
+// no margin to spare. The D415 is always on because it also provides the depth.
 static void c270_thread(Ctx& c) {
   CamPipeline pipe(c, proto::CAM_C270);
   std::vector<uint8_t> y;
@@ -198,11 +198,11 @@ static void c270_thread(Ctx& c) {
     }
     V4l2Cam cam;
     if (!cam.open_dev(c.cfg.c270_dev, 640, 480, 30)) {
-      log("C270: no se pudo abrir %s, reintento en 2 s", c.cfg.c270_dev.c_str());
+      log("C270: could not open %s, retrying in 2 s", c.cfg.c270_dev.c_str());
       sleep_interruptible(2000);
       continue;
     }
-    log("C270 abierta (%s)", c.cfg.c270_dev.c_str());
+    log("C270 open (%s)", c.cfg.c270_dev.c_str());
     int bad = 0;
     while (!g_stop && wanted()) {
       uint64_t t = 0;
@@ -211,11 +211,11 @@ static void c270_thread(Ctx& c) {
       if (r == 1) {
         bad = 0;
         pipe.on_gray(y.data(), cam.width(), cam.height(), t);
-      } else if (++bad > 25) {  // ~5 s sin cuadros
+      } else if (++bad > 25) {  // ~5 s without frames
         break;
       }
     }
-    log(wanted() ? "C270: cerrada o sin cuadros" : "C270: apagada, ya no se pide");
+    log(wanted() ? "C270: closed or without frames" : "C270: off, no longer requested");
   }
 }
 
@@ -229,15 +229,15 @@ static void d415_thread(Ctx& c) {
       cfg.enable_stream(RS2_STREAM_COLOR, 640, 480, RS2_FORMAT_YUYV, 30);
       cfg.enable_stream(RS2_STREAM_DEPTH, 424, 240, RS2_FORMAT_Z16, 6);
       rs2::pipeline_profile prof = p.start(cfg);
-      // Robustez ante cambios de iluminacion en el sensor de color (mejor esfuerzo):
-      // AE activa, sin bajar fps en poca luz, contraluz y antiparpadeo 60 Hz.
+      // Robustness to lighting changes on the colour sensor (best effort):
+      // AE on, no fps drop in low light, backlight compensation and 60 Hz anti-flicker.
       for (auto&& s : prof.get_device().query_sensors()) {
         if (!s.is<rs2::color_sensor>()) continue;
         auto opt = [&](rs2_option o, float v) {
           try {
             if (s.supports(o)) s.set_option(o, v);
           } catch (const rs2::error& e) {
-            log("D415: opcion %s no aplicada (%s)", rs2_option_to_string(o), e.what());
+            log("D415: option %s not applied (%s)", rs2_option_to_string(o), e.what());
           }
         };
         opt(RS2_OPTION_ENABLE_AUTO_EXPOSURE, 1.f);
@@ -251,18 +251,18 @@ static void d415_thread(Ctx& c) {
         std::lock_guard<std::mutex> l(c.intr_m);
         c.intr[proto::CAM_D415] = {true, ci.fx, ci.fy, ci.ppx, ci.ppy, ci.width, ci.height};
       }
-      log("D415 iniciada (depth_scale=%.6f)", scale);
+      log("D415 started (depth_scale=%.6f)", scale);
       unsigned long long last_c = ~0ull, last_d = ~0ull;
       int idle = 0;
       std::vector<uint8_t> y;
       while (!g_stop) {
         rs2::frameset fs;
         if (!p.try_wait_for_frames(&fs, 200)) {
-          if (++idle > 25) throw std::runtime_error("sin cuadros");
+          if (++idle > 25) throw std::runtime_error("no frames");
           continue;
         }
         idle = 0;
-        uint64_t t = now_ns();  // llegada a nuestro codigo, mismo reloj que el resto
+        uint64_t t = now_ns();  // arrival in our code, same clock as the rest
         rs2::video_frame col = fs.get_color_frame();
         if (col && col.get_frame_number() != last_c) {
           last_c = col.get_frame_number();
@@ -288,14 +288,14 @@ static void d415_thread(Ctx& c) {
         }
       }
     } catch (const std::exception& e) {
-      log("D415: %s, reintento en 2 s", e.what());
+      log("D415: %s, retrying in 2 s", e.what());
       sleep_interruptible(2000);
     }
   }
 }
 #endif
 
-// Camara sintetica: gradiente que se mueve, para probar sin hardware.
+// Synthetic camera: a moving gradient, to test without hardware.
 static void synthetic_thread(Ctx& c, uint8_t cam) {
   CamPipeline pipe(c, cam);
   std::vector<uint8_t> y(640 * 480);
@@ -324,7 +324,7 @@ static void synthetic_thread(Ctx& c, uint8_t cam) {
   }
 }
 
-// ---------------------------------------------------------------- red
+// ---------------------------------------------------------------- network
 static void set_timeout(int fd, int opt, int ms) {
   timeval tv{ms / 1000, (ms % 1000) * 1000};
   setsockopt(fd, SOL_SOCKET, opt, &tv, sizeof tv);
@@ -335,7 +335,7 @@ static bool send_all(int fd, const uint8_t* p, size_t n) {
     ssize_t r = send(fd, p, n, MSG_NOSIGNAL);
     if (r < 0) {
       if (errno == EINTR && !g_stop) continue;
-      return false;  // incluye timeout (EAGAIN): cliente lento -> se descarta
+      return false;  // includes timeout (EAGAIN): slow client -> dropped
     }
     p += r;
     n -= size_t(r);
@@ -363,7 +363,7 @@ static std::string build_hello(Ctx& c) {
       w /= 2;
       h /= 2;
     }
-    auto sc = [&](double v) { return c.cfg.half ? (v + 0.5) * s - 0.5 : v; };  // centro de pixel
+    auto sc = [&](double v) { return c.cfg.half ? (v + 0.5) * s - 0.5 : v; };  // pixel centre
     o << (i ? "," : "") << "{\"id\":" << i << ",\"name\":\"" << names[i] << "\",\"w\":" << w
       << ",\"h\":" << h << ",\"fx\":" << json_num(n.fx * s, n.known)
       << ",\"fy\":" << json_num(n.fy * s, n.known) << ",\"cx\":" << json_num(sc(n.cx), n.known)
@@ -382,7 +382,7 @@ static int listen_tcp(int port) {
   a.sin_addr.s_addr = htonl(INADDR_ANY);
   a.sin_port = htons(uint16_t(port));
   if (bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof a) < 0 || listen(fd, 2) < 0) {
-    log("no se pudo escuchar en el puerto %d: %s", port, strerror(errno));
+    log("could not listen on port %d: %s", port, strerror(errno));
     close(fd);
     return -1;
   }
@@ -394,35 +394,35 @@ static int listen_unix(const std::string& path) {
   sockaddr_un a{};
   a.sun_family = AF_UNIX;
   if (path.size() >= sizeof a.sun_path) {
-    log("ruta de socket demasiado larga");
+    log("socket path too long");
     close(fd);
     return -1;
   }
   strcpy(a.sun_path, path.c_str());
   unlink(path.c_str());
   if (bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof a) < 0 || listen(fd, 1) < 0) {
-    log("no se pudo crear %s: %s", path.c_str(), strerror(errno));
+    log("could not create %s: %s", path.c_str(), strerror(errno));
     close(fd);
     return -1;
   }
   return fd;
 }
 
-// Emisor de video: un cliente a la vez; una conexion nueva reemplaza a la anterior.
+// Video sender: one client at a time; a new connection replaces the previous one.
 static void video_thread(Ctx& c) {
   int lfd = listen_tcp(c.cfg.port);
   if (lfd < 0) {
     g_stop = 1;
     return;
   }
-  log("video escuchando en TCP %d", c.cfg.port);
+  log("video listening on TCP %d", c.cfg.port);
   int cfd = -1;
   std::vector<uint8_t> buf, vrx;
   auto drop = [&] {
     if (cfd >= 0) close(cfd);
     cfd = -1;
     c.video_client = false;
-    log("cliente de video desconectado");
+    log("video client disconnected");
   };
   while (!g_stop) {
     pollfd p[2] = {{lfd, POLLIN, 0}, {cfd, POLLIN | POLLRDHUP, 0}};
@@ -444,14 +444,14 @@ static void video_thread(Ctx& c) {
             cfd = nfd;
             c.out.clear();
             c.video_client = true;
-            log("cliente de video conectado");
+            log("video client connected");
           } else {
             close(nfd);
           }
         }
       }
       if (cfd >= 0 && (p[1].revents & (POLLIN | POLLHUP | POLLERR | POLLRDHUP))) {
-        // El cliente de video solo puede mandar CAM_SELECT (herramientas del PC, p. ej. calibrar.py).
+        // The video client can only send CAM_SELECT (PC tools, e.g. calibrate.py).
         uint8_t tmp[64];
         ssize_t r = recv(cfd, tmp, sizeof tmp, MSG_DONTWAIT);
         if (r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) {
@@ -496,11 +496,11 @@ static void video_thread(Ctx& c) {
   c.video_client = false;
 }
 
-// Socket local con robot_core: DEPTH hacia fuera, CAM_SELECT hacia dentro.
+// Local socket with robot_core: DEPTH out, CAM_SELECT in.
 static void local_thread(Ctx& c) {
   int lfd = listen_unix(c.cfg.sock_path);
-  if (lfd < 0) return;  // sin socket local el video sigue funcionando
-  log("local escuchando en %s", c.cfg.sock_path.c_str());
+  if (lfd < 0) return;  // without the local socket the video keeps working
+  log("local listening on %s", c.cfg.sock_path.c_str());
   int cfd = -1;
   std::vector<uint8_t> rx, buf;
   auto drop = [&] {
@@ -509,7 +509,7 @@ static void local_thread(Ctx& c) {
     rx.clear();
     c.local_client = false;
     c.depth.clear();
-    log("robot_core desconectado");
+    log("robot_core disconnected");
   };
   while (!g_stop) {
     pollfd p[2] = {{lfd, POLLIN, 0}, {cfd, POLLIN, 0}};
@@ -521,7 +521,7 @@ static void local_thread(Ctx& c) {
           set_timeout(nfd, SO_SNDTIMEO, 1000);
           cfd = nfd;
           c.local_client = true;
-          log("robot_core conectado");
+          log("robot_core connected");
         }
       }
       if (cfd >= 0 && (p[1].revents & (POLLIN | POLLHUP | POLLERR))) {
@@ -533,7 +533,7 @@ static void local_thread(Ctx& c) {
           rx.insert(rx.end(), tmp, tmp + r);
           while (rx.size() >= proto::HEADER_LEN) {
             uint32_t len = proto::get_u32(&rx[1]);
-            if (len > 1024) {  // basura: corta
+            if (len > 1024) {  // garbage: cut
               rx.clear();
               drop();
               break;
@@ -568,7 +568,7 @@ static void local_thread(Ctx& c) {
   unlink(c.cfg.sock_path.c_str());
 }
 
-// ---------------------------------------------------------------- intrinsecos C270 (YAML/JSON)
+// ---------------------------------------------------------------- C270 intrinsics (YAML/JSON)
 static bool read_intrinsics_file(const std::string& path, Intrinsics& out) {
   std::ifstream f(path);
   if (!f) return false;
@@ -596,9 +596,9 @@ static bool read_intrinsics_file(const std::string& path, Intrinsics& out) {
 // ---------------------------------------------------------------- main
 static void usage() {
   fprintf(stderr,
-          "uso: cam_streamer [--puerto 5600] [--socket /tmp/cam_streamer.sock] [--calidad 50]\n"
-          "                  [--mitad] [--c270-dev /dev/cam_rear] [--c270-intrinsicos archivo]\n"
-          "                  [--sintetica]\n");
+          "usage: cam_streamer [--port 5600] [--socket /tmp/cam_streamer.sock] [--quality 50]\n"
+          "                    [--half] [--c270-dev /dev/cam_rear] [--c270-intrinsics file]\n"
+          "                    [--synthetic]\n");
 }
 
 int main(int argc, char** argv) {
@@ -606,29 +606,29 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : (usage(), exit(2), "") ; };
-    if (a == "--puerto") c.cfg.port = atoi(next());
+    if (a == "--port") c.cfg.port = atoi(next());
     else if (a == "--socket") c.cfg.sock_path = next();
-    else if (a == "--calidad") c.cfg.quality = std::max(1, std::min(100, atoi(next())));
-    else if (a == "--mitad") c.cfg.half = true;
+    else if (a == "--quality") c.cfg.quality = std::max(1, std::min(100, atoi(next())));
+    else if (a == "--half") c.cfg.half = true;
     else if (a == "--c270-dev") c.cfg.c270_dev = next();
-    else if (a == "--c270-intrinsicos") c.cfg.c270_intrinsics = next();
-    else if (a == "--sintetica") c.cfg.synthetic = true;
+    else if (a == "--c270-intrinsics") c.cfg.c270_intrinsics = next();
+    else if (a == "--synthetic") c.cfg.synthetic = true;
     else {
       usage();
       return a == "-h" || a == "--help" ? 0 : 2;
     }
   }
   struct sigaction sa{};
-  sa.sa_handler = on_signal;  // sin SA_RESTART: interrumpe poll/ioctl
+  sa.sa_handler = on_signal;  // no SA_RESTART: interrupts poll/ioctl
   sigaction(SIGINT, &sa, nullptr);
   sigaction(SIGTERM, &sa, nullptr);
   signal(SIGPIPE, SIG_IGN);
 
   if (!c.cfg.c270_intrinsics.empty()) {
     if (read_intrinsics_file(c.cfg.c270_intrinsics, c.intr[proto::CAM_C270]))
-      log("intrinsecos C270 leidos de %s", c.cfg.c270_intrinsics.c_str());
+      log("C270 intrinsics read from %s", c.cfg.c270_intrinsics.c_str());
     else
-      log("no se pudieron leer intrinsecos C270 de %s (se envian nulos)", c.cfg.c270_intrinsics.c_str());
+      log("could not read the C270 intrinsics from %s (sending nulls)", c.cfg.c270_intrinsics.c_str());
   }
 
   std::vector<std::thread> th;
@@ -642,7 +642,7 @@ int main(int argc, char** argv) {
 #ifdef HAVE_REALSENSE
     th.emplace_back(d415_thread, std::ref(c));
 #else
-    log("compilado sin librealsense2: D415 desactivada");
+    log("built without librealsense2: D415 disabled");
 #endif
   }
 
@@ -657,13 +657,13 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 2; i++) {
       uint64_t f = c.sent_frames[i], b = c.sent_bytes[i];
       uint64_t df = f - pf[i], db = b - pb[i];
-      log("%s: %.1f fps, jpeg medio %.1f KB%s", i ? "c270" : "d415", df / dt,
-          df ? db / double(df) / 1024.0 : 0.0, c.video_client ? "" : " (sin cliente)");
+      log("%s: %.1f fps, mean jpeg %.1f KB%s", i ? "c270" : "d415", df / dt,
+          df ? db / double(df) / 1024.0 : 0.0, c.video_client ? "" : " (no client)");
       pf[i] = f;
       pb[i] = b;
     }
   }
-  log("cerrando");
+  log("closing");
   g_stop = 1;
   for (auto& t : th) t.join();
   return 0;

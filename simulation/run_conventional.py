@@ -76,7 +76,7 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
                                      tag_size=W.TAG_SIZE)),
                  (rear, TagDetector("rear", rear.intrinsics, mount_from_model(model, data, "c270"),
                                     tag_size=W.TAG_SIZE))]
-    depth = DepthObstacles(depth_cam.intrinsics, mount_from_model(model, data, "d415_prof"), stride=2)
+    depth = DepthObstacles(depth_cam.intrinsics, mount_from_model(model, data, "d415_depth"), stride=2)
 
     nav = Navigator(params or Params())
     drive = DiffDrive()
@@ -139,7 +139,7 @@ def run(scenario="full", seed=0, max_time=400.0, view=False, lag_events=((15.0, 
 
         cmd = nav.step(obs)
         wl, wr = drive.to_wheels(cmd.v, cmd.omega)
-        data.ctrl[:] = [-wl, wr]                 # motor_izq is mounted mirrored: negative is forward
+        data.ctrl[:] = [-wl, wr]                 # motor_left is mounted mirrored: negative is forward
         if cmd.alert:                            # the signals are spoken (speaker), no light
             alerts.append((round(t, 2), cmd.alert))
             # What the speaker says: speaker_node does not repeat a phrase within 6 s,

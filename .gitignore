@@ -11,9 +11,10 @@ log/
 # Exam PDFs (rules, rubric) kept only on this computer: never uploaded to GitHub
 exam_pdfs/
 
-/pruebas_robot/corridas/*
-!/pruebas_robot/corridas/.gitkeep
+# Raw data of the field trials (robot_tests/trial.sh)
+/robot_tests/runs/*
+!/robot_tests/runs/.gitkeep
 
-# Grabaciones del seguimiento (seguir.py --grabar)
-software/pc/grabaciones/
-software/pc/voz/
+# Tracking recordings (follow.py --record) and the recorded voice files
+software/pc/recordings/
+software/pc/voice/

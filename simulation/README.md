@@ -9,17 +9,17 @@ the real robot:
 
 ## Robot model with both cameras
 
-`xml 2 cameras set.xml` is the robot exported from the Onshape CAD, with the front Intel RealSense D415
+`robot_two_cameras.xml` is the robot exported from the Onshape CAD, with the front Intel RealSense D415
 (depth 65° × 40°, color 69° × 42°) and the rear Logitech C270 (~48.8° × 28.6°). Meshes are in `assets/`.
 
 ```bash
 pip install mujoco
-python -m mujoco.viewer --mjcf="simulation/xml 2 cameras set.xml"
+python -m mujoco.viewer --mjcf="simulation/robot_two_cameras.xml"
 ```
 
-- `]` / `[` switch to the camera views (`d415_prof`, `d415_color`, `c270`).
+- `]` / `[` switch to the camera views (`d415_depth`, `d415_color`, `c270`).
 - Key `3` shows the 1.5 m view frustums.
-- Wheel velocity motors `motor_izq`, `motor_der` (rad/s); forward = `motor_izq` negative, `motor_der` positive.
+- Wheel velocity motors `motor_left`, `motor_right` (rad/s); forward = `motor_left` negative, `motor_right` positive.
 - The two caster wheels (`part_1__6`, front and rear) have frictionless contacts (`condim="1"`): with the
   default mesh friction the chassis dragged and the robot barely moved. Measured now: 0.185 m/s for
   5 rad/s at the wheels (wheel radius 37.5 mm), effective track 0.29 m.

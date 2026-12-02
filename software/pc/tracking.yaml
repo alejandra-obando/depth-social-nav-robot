@@ -1,0 +1,55 @@
+# Person-tracking parameters on the PC (docs/architecture_v2.md §8). Read when follow.py starts.
+# D415 camera relative to base_link (centre of the wheel axle): x forward, y left [m];
+# yaw + left, pitch + up [rad]. TO BE MEASURED (values taken from social_nav.yaml, marked MEASURE).
+camera_d415: {x: 0.163, y: 0.0, yaw: 0.0, pitch: 0.007}
+
+detection:
+  min_margin: 30.0         # minimum decision_margin (calibration/20261130_18*: 30.4 to 32.8)
+
+tracking:
+  # FOLLOW. Distances from the robot centre (base_link) to the tag.
+  d_target: 0.9            # [m]
+  d_warn: 1.2              # farther and growing -> PERSON_FAR
+  d_max: 1.5               # farther -> PERSON_FAR even if it does not grow (exam rule)
+  d_near: 1.1              # back to PERSON_NEAR
+  d_min: 0.55              # closer: do not move forward
+  v_max: 0.19              # [m/s]
+  w_max: 1.0               # [rad/s]
+  kp_distance: 0.6         # [1/s] v = kp*(d - d_target) + k_person*v_person
+  k_person: 0.8            # anticipation with the speed at which the person moves away
+  kp_heading: 1.4          # [1/s] w = kp*heading
+  heading_deadband: 0.04   # [rad] avoids snaking when the person is straight ahead
+  accel_v: 0.35            # [m/s^2] ramp when accelerating
+  brake_v: 0.8             # [m/s^2] ramp when braking
+  accel_w: 3.0             # [rad/s^2]
+  # Loss and recovery
+  t_lost: 0.4              # [s] of frames without a tag -> PERSON_LOST
+  confirm_frames: 3        # frames in a row to (re)acquire
+  d_recover: 1.0           # a single tag closer than this to the prediction recovers
+  t_advance: 1.5           # [s] in LOST moving towards the prediction (= T_SEARCH of the FSM)
+  advance_factor: 0.5      # fraction of v_max in that advance
+  d_advance_min: 0.6       # do not advance if the prediction is closer
+  # Directed search: which side they went to and how much to turn looking for them.
+  turn_threshold: 0.07     # [rad] the predicted heading changes more than this -> they went that way
+  side_threshold: 0.14     # [rad] if not, and they were more than this off centre -> that side
+  lead: 0.35               # [rad] when advancing, look this much beyond the prediction
+  sweep: 1.75              # [rad] first turn, towards the exit side (100°)
+  sweep_back: 1.05         # [rad] then towards the other side (60°)
+  sweep_max: 2.6           # [rad] afterwards it alternates ±150°
+  w_search: 0.4            # [rad/s] faster blurs the tag
+
+# Corner manoeuvre: what the PC reports to the robot (the speeds and the 0.5 m are in
+# robot_core/core/manoeuvre.py).
+corner:
+  # The IDs of each role are in tags.yaml: phase 1 = tag 6, arrival = tag 3.
+  roles: [far_corner]              # phase 1: only this one ends the following
+  arrival_roles: [start_corner]    # GUIDE: only this one is used for the final adjustment
+  arrival_trigger: 3.0             # [m] the robot only uses it closer than 1 m to the start
+  trigger: 2.0             # [m] from the robot centre: closer, it starts heading to the tag
+  # Distance ESTIMATED by the C270 with tags.yaml; it comes out ~1.6 times smaller than the real one
+  # (calibration/20261130_194216: 1.5 m real -> 0.93; 2.0 -> 1.25). 1.0 is about 1.6 m.
+  behind: 1.0              # [m] to the rear camera: the person is already behind
+  t_behind: 1.0            # [s] seeing them in a row
+  t_not_behind: 2.0        # [s] on the way back without seeing them close -> the robot stops and waits
+  require_behind: true     # false only if the rear camera fails: waits t_blind_wait and guides without looking back
+  t_blind_wait: 5.0        # [s]

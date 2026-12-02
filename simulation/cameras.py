@@ -57,7 +57,7 @@ class RenderedCamera:
 
 
 class RenderedDepth:
-    def __init__(self, model, camera="d415_prof", width=168, height=96, noise=0.01, seed=0):
+    def __init__(self, model, camera="d415_depth", width=168, height=96, noise=0.01, seed=0):
         self.camera = camera
         self.renderer = mujoco.Renderer(model, height, width)
         self.renderer.enable_depth_rendering()

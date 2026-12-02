@@ -1,0 +1,70 @@
+generated: '2026-11-30T18:28:41'
+cameras:
+  d415:
+    distance_scale: 0.6679
+    mean_error_m: 0.038
+    samples: 681
+tags:
+  2:
+    by_distance:
+      2.5:
+        rate: 1.0
+        margin_p10: 54.2
+      3.0:
+        rate: 1.0
+        margin_p10: 58.3
+    reliable_range_m: 3.0
+    estimated_size_m: 0.1356
+    camera: d415
+  3:
+    by_distance:
+      0.5:
+        rate: 1.0
+        margin_p10: 53.5
+      1.0:
+        rate: 1.0
+        margin_p10: 52.2
+      1.5:
+        rate: 1.0
+        margin_p10: 50.5
+      2.0:
+        rate: 1.0
+        margin_p10: 48.1
+      2.5:
+        rate: 1.0
+        margin_p10: 52.4
+      3.0:
+        rate: 1.0
+        margin_p10: 53.8
+    reliable_range_m: 3.0
+    estimated_size_m: 0.1381
+    camera: d415
+  7:
+    by_distance:
+      0.5:
+        rate: 1.0
+        margin_p10: 51.7
+      1.0:
+        rate: 1.0
+        margin_p10: 51.5
+      1.5:
+        rate: 1.0
+        margin_p10: 51.3
+      2.0:
+        rate: 1.0
+        margin_p10: 46.9
+      2.5:
+        rate: 1.0
+        margin_p10: 53.9
+      3.0:
+        rate: 1.0
+        margin_p10: 56.5
+    reliable_range_m: 3.0
+    estimated_size_m: 0.1368
+    camera: d415
+light:
+  normal:
+    raw: 1.0
+    clahe: 1.0
+    gamma: 1.0
+min_margin: 32.8

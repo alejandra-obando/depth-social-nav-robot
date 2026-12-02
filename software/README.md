@@ -1,33 +1,123 @@
 # Software
 
-ROS 2 Jazzy workspace with the **conventional controller** that runs on the robot. Design, states and the
-paper behind each block: [`../docs/conventional_control.md`](../docs/conventional_control.md).
+Two generations of the robot software live here:
+
+- **v2 (final system, used in the exam):** person tracking on the laptop, navigation and safety on the
+  robot. Contract: [`../docs/architecture_v2.md`](../docs/architecture_v2.md).
+- **v1 (first version):** a ROS 2 Jazzy workspace with the conventional controller running entirely on the
+  Pi. Design: [`../docs/conventional_control.md`](../docs/conventional_control.md). It is kept because the
+  MuJoCo simulation and the neural experiments reuse its pure-Python packages.
+
+| Folder | Runs on | What it is |
+|---|---|---|
+| [`pc/`](pc) | laptop | v2 tracking: AprilTag detection, person Kalman filter, follow/search control, voice, recording and replay, point-cloud video |
+| [`robot_core/`](robot_core) | Pi | v2 robot process: global state, state machine, arbiter, social navigation, A-star planner, TCP server |
+| [`cam_streamer/`](cam_streamer) | Pi | v2 camera reader in C++ (D415 + C270 → JPEG to the laptop, depth to `robot_core`) |
+| [`systemd/user/`](systemd/user) | Pi | v2 user services `cam-streamer`, `robot-core` and the `social-nav-v2` target |
+| [`scripts/`](scripts) | laptop | deploy, start/stop, one-command tests, hotspot, trial runner, tag printing |
+| [`src/`](src) | Pi / any | v1 ROS 2 packages: `perception`, `corners`, `navigation` (pure Python) and `bringup` (ROS nodes) |
+| [`config/`](config) | Pi | udev rule for the rear C270, footprint without the gripper |
+
+## v2: the final system
+
+```
+ Pi:     cam_streamer (C++) ──JPEG, TCP 5600──►  laptop: follow.py
+                │ depth (Unix socket)                 │ AprilTags → person Kalman → (vx, w) + events
+                ▼                                     │
+         robot_core ◄──────── CMD / EVENT, TCP 5601 ──┘
+           state machine · arbiter · social navigation · planner
+                │ cmd_vel
+                ▼
+         freno_lidar ──► cmd_vel_safe ──► wallens_driver          (base robot, wallens repository)
+```
+
+### Tests (laptop, no robot)
+
+```bash
+cd software && pc/.venv/bin/python -m pytest        # 214 tests: tracking, protocol, state machine, arbiter, navigation, full loop
+```
+
+The laptop environment needs Python 3.12 with `numpy`, `opencv-python`, `pupil-apriltags`, `pyyaml` and
+`pytest`, plus `aplay` to play the phrases.
+
+### Deploy and run
+
+```bash
+WALLENS_IP=<pi ip> software/scripts/deploy.sh --v2-only     # tests → rsync → build cam_streamer → install user services
+software/scripts/run_test.sh dry                            # starts the robot side, opens the debug window, wheels still
+software/scripts/run_test.sh real --cloud                   # THE ROBOT MOVES; also records the 3D point cloud
+software/scripts/run_test.sh replay                         # replays the last recording, no robot
+```
+
+`run_test.sh` starts `social-nav-v2` on the Pi (`v2.sh start`), runs `pc/follow.py --show --voice --record`
+and stops the robot when you quit (`q` in the window or Ctrl+C). Recordings go to `pc/recordings/`.
+Without the university network, run `software/scripts/hotspot.sh on` first (the Pi makes its own 5 GHz
+Wi-Fi; `install` once beforehand, `exam` for a room without any Wi-Fi).
+
+Other commands: `v2.sh start|stop|status|log|fetch-cloud`, `pi-services.sh` (switches off Ubuntu services
+that steal CPU; `revert` undoes it), `pc/calibrate.py` (tag calibration on the transmitted image),
+`pc/streamer_simulator.py` (fake robot camera from a webcam, a folder or a drawn scene).
+
+### Point-cloud video
+
+```bash
+cd software/pc
+.venv/bin/python cloud_video.py recordings/<run>/cloud_<date> --cameras recordings/<run> --speed 4
+```
+
+It builds an MP4 with the accumulated D415 cloud (coloured by height), the LiDAR in red, the trajectory, the
+person as a cylinder, the synchronised camera images and a final orbit around the whole map.
+
+### Voice
+
+The robot never plays sound: a speaker powered by the Pi tripped its USB over-current and brought down the
+cameras and the base. The state machine puts the phrase in the `STATE` message and the laptop plays it
+(`pc/pc_voice.py`, files in `pc/voice/`). Phrases are spoken in Spanish:
+
+| Name | File | Phrase (Spanish) | Meaning | When |
+|---|---|---|---|---|
+| `ready_follow` | `start.wav` | "Ya estoy listo, te sigo" | I'm ready, I'll follow you | the back tag is seen for the first time |
+| `found` | `found.wav` | "Te encontré" | Found you | LOST → FOLLOW |
+| `lost` | `lost_you.wav` | "Te perdí, acércate por favor" | I lost you, please come closer | long LOST; every 5 s |
+| `too_far` | `slow_down.wav` | "Más despacio, por favor" | Slower, please | person farther than 1.2 m and growing |
+| `no_link` | `no_link.wav` | "Sin conexión" | No connection | laptop link down for 2 s |
+| `step_aside` | `aside.wav` | "Llegamos a la esquina. Hazte a un lado, por favor" | We reached the corner. Please step aside | far corner recognised |
+| `corner` | `corner.wav` | "Fase uno completa. Ahora te guío de regreso" | Phase one complete. Now I'll guide you back | end of phase 1 (the signal) |
+| `get_behind` | `get_behind.wav` | "Ponte detrás de mí, por favor" | Please stand behind me | WAIT_PERSON; every 6 s |
+| `follow_me` | `guide.wav` | "Sígueme" | Follow me | GUIDE starts |
+| `arrived` | `done.wav` | "Llegamos. Fin del recorrido" | We arrived. End of the route | DONE |
+| `excuse_me` | `excuse_me.wav` | "Permiso, por favor" | Excuse me, please | dynamic blocking |
+
+Older voice folders with Spanish file names (`te_perdi.wav`, `permiso.wav`, …) still work.
+
+### After this rename
+
+The code and file names were translated into English on 2026-12-01. A Pi that still runs an older deploy
+must be redeployed (`deploy.sh --v2-only`) so that `robot_core --record-cloud`, the `cam_streamer` flags and
+the file names match, and the hotspot helper must be reinstalled (`hotspot.sh install`; the old `CLAVE=`
+password file is still read).
+
+## v1: the ROS 2 conventional controller
 
 | Package | Contents | Depends on ROS? |
 |---------|----------|-----------------|
 | [`perception/`](src/perception) | AprilTag detection (tag36h11), person tracking with a Kalman filter, obstacle points from the LiDAR and the depth camera | no |
 | [`corners/`](src/corners) | Wall segments (split-and-merge) and room-corner recognition from the LiDAR | no |
-| [`navigation/`](src/navigation) | State machine, follow and go-to-goal controllers, VFH obstacle avoidance, differential-drive kinematics, and `Navigator`, which joins everything | no |
-| [`bringup/`](src/bringup) | ROS 2 nodes (`social_nav_node`, `speaker_node`), launch file and parameters | yes |
-
-Also here: `scripts/` (deploy from the PC, install on the Pi), `systemd/` (service `social-nav`, sudoers rule),
-`config/` (udev rule for the rear C270).
+| [`navigation/`](src/navigation) | State machine, follow and go-to-goal controllers, vector field histogram avoidance, differential-drive kinematics, and `Navigator`, which joins everything | no |
+| [`bringup/`](src/bringup) | ROS 2 nodes (`social_nav_node`, `speaker_node`), launch file, parameters and test tools | yes |
 
 The first three are plain Python, so the MuJoCo simulation (`../simulation/run_conventional.py`) runs exactly
-the code the robot runs, and they can be tested on any computer.
-
-## Tests (any computer)
+the code the robot ran, and they can be tested on any computer:
 
 ```bash
 pip install numpy pupil-apriltags pytest
 cd software/src && python -m pytest
 ```
 
-## On the robot
+### On the robot
 
-The controller runs on the Pi of the second term, **on top of its base robot** (repository
-`wallens-fruit-picker-robot`, systemd service `wallens`, `launch/robot.launch.py`). We reuse it as it is, and
-add only what that robot did not have:
+v1 runs on the Pi of the second term, **on top of its base robot** (repository `wallens-fruit-picker-robot`,
+systemd service `wallens`, `launch/robot.launch.py`):
 
 ```
 D415 colour / C270 -> tracking -> /social_nav/tracking -> social_nav_node
@@ -38,24 +128,22 @@ social_nav_node -> social_nav/alert -> speaker_node
 ```
 
 - **`cmd_vel` always goes through the LiDAR brake** (`freno_lidar` → `cmd_vel_safe` → driver). The driver also
-  caps the speed (0.19 m/s, 1 rad/s) and stops 0.25 s after the last command, or while `/parada` is true.
-- **Pose:** `odometry/filtered` (EKF: wheels + BNO055 gyro), not the raw `/odom`. If the EKF is respawned it
-  restarts at 0; the node notices the jump and keeps the pose continuous.
+  caps the speed (0.19 m/s, 1 rad/s) and stops 0.25 s after the last command, or while `/parada` (the base
+  robot's stop topic) is true.
+- **Pose:** `odometry/filtered` (extended Kalman filter: wheels + BNO055 gyro), not the raw `/odom`. If the
+  filter is respawned it restarts at 0; the node notices the jump and keeps the pose continuous.
 - **LiDAR:** the LD19 node of `robot.launch.py` (frame `base_laser`, 89 mm in front of the axle, yaw −90°). The
   node uses the same conversion as `freno_lidar` (`lidar.*` in the YAML must match `wallens_safety.yaml`).
-- **`/parada`** stops everything, as in the second term; the controller also pauses its timers while it is set.
 - **Network:** the same `config/ros-red.env` of the wallens repository (`ROS_DOMAIN_ID=37`, discovery only on
   the Pi plus `ROS_STATIC_PEERS`).
-- Code style taken from the second term: ROS-free logic plus a node that only translates messages
-  (like `mision_logica.py` / `mision_frutas.py`), relative topic names, respawn for the drivers, no respawn for
-  the node that moves the robot, Ctrl+C publishes a zero `cmd_vel` before exiting.
+- Code style taken from the second term: ROS-free logic plus a node that only translates messages, relative
+  topic names, respawn for the drivers, no respawn for the node that moves the robot, Ctrl+C publishes a zero
+  `cmd_vel` before exiting.
 
-### 1. Install (once, on the Pi)
-
-The Pi already has the wallens installation (its `scripts/00`…`05`, the `wallens` service active). From the PC:
+Install once on the Pi (the wallens installation already there), from the laptop:
 
 ```bash
-WALLENS_IP=<pi ip> software/scripts/deploy.sh --no-tests    # copies software/ to ~/social_nav (first build fails: no deps yet)
+WALLENS_IP=<pi ip> software/scripts/deploy.sh --no-tests    # copies software/ to ~/social_nav
 ssh wallens@<pi ip>
 sudo ~/social_nav/scripts/install-pi.sh deps     # realsense2_camera, v4l2_camera, aplay, pupil-apriltags, udev /dev/cam_rear,
                                                  # systemd unit social-nav, sudoers rule
@@ -65,84 +153,19 @@ sudo ~/social_nav/scripts/install-pi.sh deps     # realsense2_camera, v4l2_camer
 **The gripper is gone**, so the brake's footprint must change: copy the `footprint` of
 [`config/footprint_no_gripper.yaml`](config/footprint_no_gripper.yaml) (computed from the MuJoCo model) into
 `ros/wallens_safety/config/wallens_safety.yaml` **and** `nav2.yaml` of the wallens repository (its test compares
-them), deploy it with that repository's `scripts/desplegar.sh`, and restart `wallens`. With the old footprint
-(gripper to −0.285 m) the brake stops for things that are not there.
+them), deploy it with that repository's deploy script, and restart `wallens`.
 
-### 2. Deploy changes (PC)
+Step-by-step checks with pass criteria: [`../docs/robot_test_plan.md`](../docs/robot_test_plan.md). Tools:
+`ros2 run bringup calib_moves` (drive typed distances and angles, compare odometry with the tape, suggest wheel
+parameters), `ros2 run bringup sensor_check` (`check:=front|rear|depth|lidar`),
+`social_nav.launch.py controller:=false` (only the camera drivers) and `dry_run:=true` (velocity goes to
+`cmd_vel_dry`, the wheels never move).
 
-```bash
-software/scripts/deploy.sh          # tests -> rsync -> colcon build -> restarts social-nav if it is running
-```
+Run: `software/scripts/start.sh` (starts `social-nav` and stores the start pose) and `software/scripts/stop.sh`.
+On the Pi: `sudo systemctl restart social-nav`, `journalctl -u social-nav -f`, `ros2 topic echo /social_nav/state`.
 
-### 3. Check each part on its own (Pi, `source ~/wallens/scripts/ros-env.sh`)
+v1 plays its phrases on the Pi with espeak-ng files in `~/.config/social_nav/voice/` (`ros2 run bringup make_voice`).
+Its phrase list is in [`../docs/conventional_control.md`](../docs/conventional_control.md).
 
-The full step-by-step plan, with pass criteria: [`../docs/robot_test_plan.md`](../docs/robot_test_plan.md). Tools for it:
-`ros2 run bringup calib_moves` (drive typed distances and angles, compare odometry with the tape, suggest wheel parameters), `ros2 run bringup sensor_check` (`check:=front|rear|depth|lidar`: prints what the controller gets from that sensor),
-`social_nav.launch.py controller:=false` (only the camera drivers) and `dry_run:=true` (everything, but the velocity
-goes to `cmd_vel_dry`, so the wheels never move).
-
-```bash
-systemctl is-active wallens                                   # base robot
-ros2 topic hz /scan; ros2 topic hz /odometry/filtered         # >= 5 and >= 20 Hz (the wallens start-up check too)
-ros2 launch bringup social_nav.launch.py --show-args        # arguments: cameras, base, params, rear_device
-ros2 run realsense2_camera realsense2_camera_node --ros-args -r __node:=d415   # D415 alone
-ros2 run v4l2_camera v4l2_camera_node --ros-args -r __ns:=/c270 -p video_device:=/dev/cam_rear
-ros2 topic hz /d415/color/image_raw; ros2 topic hz /c270/image_raw
-aplay -L                                                       # speaker card -> speaker_node.device (jack: plughw:CARD=Headphones,DEV=0)
-```
-
-### 4. Calibrate and measure (before the exam)
-
-- **Calibrate both cameras** (`ros2 run camera_calibration cameracalibrator ...`). Without calibration the
-  node falls back to the nominal field of view and the tag distances are less accurate.
-- **Measure the camera poses** from `base_link` (middle of the wheel axle; heights in the YAML are from the
-  floor) and write them in the YAML (`front_camera`, `rear_camera`, `depth_camera`).
-- **LiDAR:** keep `lidar.*` equal to the TF `base_link -> base_laser` of `robot.launch.py`.
-- **Print the tags:** `docs/tags/apriltags_tag36h11.pdf` (A3, made by `scripts/make_tags.py`), tag36h11,
-  black square **21 cm** (`tag_size`) with a white margin around it:
-  - **ID 0 on the back**, low (~0.30 m, the D415 looks almost horizontally);
-  - **ID 1 on the chest**, at ~1.10 m (the C270 looks ~47° up). See `../simulation/README.md` for why;
-  - **ID 2 in the start corner, ID 3 in the far corner**: on a board across the corner, facing the diagonal,
-    centre ~0.30 m above the floor (higher leaves the D415 view when the robot is close).
-- Measure `start_to_corner`: distance from the robot's start position to the start corner, and
-  `corner_tag_inset`: from the corner to the centre of its tag (a board as wide as the tag piece across the
-  corner: ~0.13 m).
-
-### 5. Run
-
-**Start command (from the PC).** Place the robot at the start corner facing the opposite corner, then:
-
-```bash
-software/scripts/start.sh      # ssh to the Pi: (re)starts social-nav; the start pose is stored at that moment
-software/scripts/stop.sh       # stops it (zero cmd_vel); the base robot keeps running
-```
-
-`WALLENS_IP=<ip>` if `wallens.local` does not resolve. The robot does not move until it sees the back tag; then
-it says "Ya estoy listo, te sigo". Nothing of the run depends on the PC or the network after that: everything runs on the Pi.
-The same on the Pi itself: `sudo systemctl restart social-nav`, `journalctl -u social-nav -f`,
-`ros2 topic echo /social_nav/state`. By hand: `ros2 launch bringup social_nav.launch.py` (Ctrl+C stops the
-robot); `base:=true` also starts `robot.launch.py`, only with the `wallens` service stopped.
-
-**Voice.** `install-pi.sh` makes the phrases with espeak-ng in `~/.config/social_nav/voice/`
-(`ros2 run bringup make_voice` makes them again). To use your own recordings, replace a file with a WAV of the
-same name (e.g. `arecord -f S16_LE -r 22050 -c 1 lost.wav`). The same phrase is not repeated within 6 s
-(`min_interval`). A missing file plays a beep.
-
-| File | Phrase | When |
-|------|--------|------|
-| `start.wav` | "Ya estoy listo, te sigo" | the back tag is seen for the first time |
-| `obstacle.wav` | "Cuidado. Obstáculo" | VFH slows the robot down near an obstacle or a person |
-| `lost.wav` | "Espera. No veo" | LOST (back tag unseen 0.5 s: the robot stops); every 6 s |
-| `found.wav` | "Te encontré" | LOST → FOLLOW, WAIT_PERSON → GUIDE |
-| `aside.wav` | "Llegamos a la esquina. Hazte a un lado, por favor" | far corner recognised: the robot drives to it alone |
-| `corner.wav` | "Fase uno completa. Ahora te guío de regreso" | front edge 0.7 m from the far corner: end-of-phase signal |
-| `guide.wav` | "Sígueme" | phase 2 starts (chest tag seen, robot facing the start) |
-| `wait.wav` | "Te espero" | WAIT_PERSON (person > 1.2 m or unseen 2.5 s); every 6 s |
-| `done.wav` | "Llegamos. Fin del recorrido" | start corner reached |
-
-Every signal of the exam is spoken by the speaker, including the end of phase 1 ("Fase uno completa…"):
-the robot has no LED. Not done yet (kept simple on purpose): correcting the odometry with the walls on the way
-back (in simulation the robot ends within 0.29 m of the start without it).
-
-The neural models in `../neural` can later replace pieces of this controller one at a time; the conventional
-version stays as the fallback.
+The neural models in `../neural` can replace pieces of the controller one at a time; the conventional version
+stays as the fallback.

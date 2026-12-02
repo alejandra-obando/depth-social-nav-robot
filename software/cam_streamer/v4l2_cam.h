@@ -1,4 +1,4 @@
-// Captura V4L2 directa con mmap (YUYV). Entrega solo el plano Y.
+// Direct V4L2 capture with mmap (YUYV). Delivers only the Y plane.
 #pragma once
 #include <fcntl.h>
 #include <linux/videodev2.h>
@@ -34,7 +34,7 @@ class V4l2Cam {
     v4l2_streamparm parm{};
     parm.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     parm.parm.capture.timeperframe = {1, uint32_t(fps)};
-    ioctl(fd_, VIDIOC_S_PARM, &parm);  // mejor esfuerzo
+    ioctl(fd_, VIDIOC_S_PARM, &parm);  // best effort
     set_lighting_controls();
     v4l2_requestbuffers req{};
     req.count = 4;
@@ -58,11 +58,11 @@ class V4l2Cam {
     return true;
   }
 
-  // Robustez ante cambios de iluminacion (mejor esfuerzo; controles verificados en la C270):
-  //  - exposicion automatica (aperture priority) para seguir cambios lentos de luz;
-  //  - exposure_dynamic_framerate = 0: la camara NO baja los fps en poca luz (sube ganancia);
-  //  - compensacion de contraluz (persona delante de una ventana);
-  //  - filtro antiparpadeo a 60 Hz (red electrica de Colombia, tubos fluorescentes/LED).
+  // Robustness to lighting changes (best effort; controls checked on the C270):
+  //  - automatic exposure (aperture priority) to follow slow light changes;
+  //  - exposure_dynamic_framerate = 0: the camera does NOT lower the fps in low light (raises the gain);
+  //  - backlight compensation (person in front of a window);
+  //  - 60 Hz anti-flicker filter (Colombian mains, fluorescent/LED tubes).
   void set_lighting_controls() {
     auto set = [&](uint32_t id, int32_t v) {
       v4l2_control ctl{};
@@ -76,8 +76,8 @@ class V4l2Cam {
     set(V4L2_CID_POWER_LINE_FREQUENCY, V4L2_CID_POWER_LINE_FREQUENCY_60HZ);
   }
 
-  // Espera un cuadro hasta timeout_ms. Devuelve 1 = ok (y llenado), 0 = timeout, -1 = error.
-  // t_ns: sello del driver si es CLOCK_MONOTONIC, si no, el instante actual.
+  // Waits for a frame up to timeout_ms. Returns 1 = ok (y filled), 0 = timeout, -1 = error.
+  // t_ns: driver stamp if it is CLOCK_MONOTONIC, otherwise the current instant.
   int read_gray(std::vector<uint8_t>& y, uint64_t& t_ns, int timeout_ms) {
     pollfd pfd{fd_, POLLIN, 0};
     int r = poll(&pfd, 1, timeout_ms);
