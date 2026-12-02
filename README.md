@@ -30,6 +30,39 @@ Right: the 3D map the robot recorded during run 1 (D415 depth coloured by height
 <p align="center"><sub>Replay of the real run built from what the robot recorded: accumulated D415 cloud, LiDAR in red,
 the person as a green cylinder, the robot's path, and the synchronised camera and depth images. Sped up ×12.</sub></p>
 
+### Make this point-cloud video with your own robot
+
+The video needs no ROS bag, no RViz and no GPU: the robot only saves raw data, and the laptop draws
+everything afterwards with NumPy and OpenCV. Any robot with a depth camera, wheel odometry and
+(optionally) a 2-D LiDAR can do the same.
+
+1. **Record on the robot without slowing the control loop.**
+   [`software/robot_core/cloud_recorder.py`](software/robot_core/cloud_recorder.py) is called from the
+   20 Hz loop with each new depth frame. It only puts a reference into a short queue and returns; a
+   separate thread writes to disk, and if it falls behind the frame is dropped instead of blocking.
+   Each record is the raw Z16 depth (424 × 240), the odometry pose (x, y, yaw), the state of the state
+   machine and the LiDAR ranges, about 1.2 MB/s at 6 fps. An `info.json` keeps the camera and LiDAR mounting.
+2. **Turn each depth pixel into a point in the room.** With the camera's field of view (65° × 40° for
+   the D415) each pixel becomes a 3-D point in the camera frame, then the mounting (height 9.8 cm,
+   small tilt) puts it in the robot frame, and the odometry pose puts it in the room frame. Points below 5 cm (the floor)
+   and above 1.9 m are removed.
+3. **Accumulate a voxel map that forgets what moves.** Points fall into 4 cm voxels. A voxel the camera
+   later sees *through* (there is something farther away on that pixel) loses weight and disappears,
+   so people walking by do not leave ghost trails, while walls and boxes stay.
+4. **Render it.** A virtual camera behind the robot projects the voxels coloured by height, the LiDAR
+   in red, the path in cyan and the current state (FOLLOW, GUIDE, ...). Next to it go the camera and depth
+   images of the same instant. At the end, the camera orbits the whole map.
+
+```bash
+software/scripts/run_test.sh real --cloud          # run and record; the cloud is copied to the laptop at the end
+cd software/pc && .venv/bin/python cloud_video.py recordings/<run>/cloud_<date> \
+    --cameras recordings/<run> --speed 4           # --no-orbit to skip the final 360° view
+```
+
+The geometry is in [`software/pc/cloud_video.py`](software/pc/cloud_video.py) (`frame_points`,
+`lidar_points` and the `VoxelMap` class). To check the camera pose, record the floor: it must come out at
+z = 0 ([`visualization/README.md`](visualization/README.md#the-two-checks)).
+
 ### The neural architecture (simulation)
 
 <p align="center">
